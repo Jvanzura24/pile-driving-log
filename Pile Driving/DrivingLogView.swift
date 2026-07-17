@@ -475,6 +475,7 @@ struct DrivingLogView: View {
     }
 
     private func registerBlow() {
+        startDriveSessionIfNeeded()
         if pile.current.startTime == nil { pile.current.startTime = nowMs() }
         pile.current.blows.append(Blow(t: nowMs()))
         save()
@@ -521,6 +522,17 @@ struct DrivingLogView: View {
             save()
         }
         onFinish()
+    }
+
+    /// Auto-start the drive timer on the first blow if it isn't already
+    /// running, mirroring the manual Start button (also resumes after a pause).
+    private func startDriveSessionIfNeeded() {
+        guard activeSession == nil else { return }
+        let now = nowMs()
+        pile.driveSessions.append(DriveSession(start: now, end: nil))
+        if pile.formData.startTime.isEmpty {
+            pile.formData.startTime = toTimeInputValue(now)
+        }
     }
 
     private func toggleDriveSession() {
