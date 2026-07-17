@@ -1,0 +1,287 @@
+import SwiftUI
+import UIKit
+
+struct SummaryView: View {
+    @Binding var pile: Pile
+    let onPersist: (Pile) -> Void
+    let onEditFormData: () -> Void
+    let onBack: () -> Void
+    let onReopen: () -> Void
+
+    @State private var copied = false
+    @State private var shareItem: ShareItem?
+
+    private var csv: String { buildCsv(pile) }
+    private var totalBlows: Int { pile.feet.reduce(0) { $0 + $1.blows.count } }
+    private var totalDriveMs: Double {
+        pile.driveSessions.reduce(0.0) { $0 + (($1.end ?? nowMs()) - $1.start) }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScreenHeader(title: "Summary") {
+                Button("‹ Piles", action: onBack)
+                    .font(.system(size: 16))
+                    .foregroundStyle(Theme.textDim)
+            } right: {
+                Button("700.15", action: onEditFormData)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(Theme.accent)
+            }
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    titleBlock
+                    if !pile.driveSessions.isEmpty { sessionsBlock }
+                    blowLogBlock
+                    exportBlock
+                    csvPreview
+                    reopenButton
+                }
+                .padding(.bottom, 40)
+            }
+            .scrollDismissesKeyboard(.interactively)
+        }
+        .background(Theme.bg)
+        .sheet(item: $shareItem) { item in
+            ShareSheet(items: [item.url])
+        }
+        .onAppear {
+            #if DEBUG
+            // Screenshot support: present the PDF share sheet automatically.
+            if CommandLine.arguments.contains("-demoSharePdf") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { sharePdf() }
+            }
+            #endif
+        }
+    }
+
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("\(pile.structure) · Bent \(pile.bridgeBent) · Pile \(pile.pileNumber)")
+                .font(.system(size: 20, weight: .heavy))
+                .foregroundStyle(Theme.text)
+            Text(pile.location)
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.textDim)
+            Text("\(pile.hammer.make) \(pile.hammer.model) · \(pile.hammer.type)")
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.textFaint)
+                .padding(.top, 2)
+
+            HStack(spacing: 10) {
+                ReadoutCard(label: "Feet driven", value: "\(pile.feet.count)")
+                ReadoutCard(label: "Total blows", value: "\(totalBlows)")
+                ReadoutCard(label: "Final foot", value: pile.feet.last.map { fmt1($0.footMark) } ?? "—")
+            }
+            .padding(.top, 16)
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 18)
+        .padding(.bottom, 4)
+    }
+
+    private var sessionsBlock: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Driving sessions · total \(fmtDuration(totalDriveMs))")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(Theme.textDim)
+            VStack(spacing: 0) {
+                ForEach(pile.driveSessions.indices, id: \.self) { i in
+                    let s = pile.driveSessions[i]
+                    HStack {
+                        Text("\(fmtClock(s.start)) – \(s.end.map(fmtClock) ?? "—")")
+                            .foregroundStyle(Theme.textDim)
+                        Spacer()
+                        Text(fmtDuration((s.end ?? nowMs()) - s.start))
+                            .foregroundStyle(Theme.textFaint)
+                    }
+                    .font(.system(size: 12.5, design: .monospaced))
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 12)
+                    .overlay(alignment: .top) {
+                        if i > 0 { Theme.line.frame(height: 1) }
+                    }
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line))
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 16)
+    }
+
+    private var blowLogBlock: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Blow log by foot")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(Theme.textDim)
+            Text("Soil type is optional and feeds the 700.15 pages 2-4 export — tap a cell to add it.")
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.textFaint)
+
+            VStack(spacing: 0) {
+                HStack {
+                    Text("FT").frame(maxWidth: .infinity, alignment: .leading)
+                    Text("BLOWS").frame(maxWidth: .infinity)
+                    Text("AVG STROKE").frame(maxWidth: .infinity)
+                    Text("TIP ELEV").frame(maxWidth: .infinity)
+                    Text("SOIL TYPE").frame(maxWidth: .infinity, alignment: .trailing)
+                }
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(Theme.textFaint)
+                .padding(.vertical, 8)
+                .padding(.horizontal, 10)
+                .background(Theme.surfaceRaised)
+
+                if pile.feet.isEmpty {
+                    Text("No feet recorded.")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.textFaint)
+                        .frame(maxWidth: .infinity)
+                        .padding(16)
+                }
+
+                ForEach(pile.feet.indices, id: \.self) { i in
+                    footRow(i)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line))
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 18)
+        .padding(.bottom, 8)
+    }
+
+    private func footRow(_ i: Int) -> some View {
+        let f = pile.feet[i]
+        let s = Calc.footStats(hammer: pile.hammer, foot: f)
+        let elev = Calc.footElevation(pile: pile, footMark: f.footMark)
+        return HStack {
+            Text(fmt1(f.footMark))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text("\(f.blows.count)")
+                .foregroundStyle(Theme.accent)
+                .fontWeight(.bold)
+                .frame(maxWidth: .infinity)
+            Text(s.avgStroke.map { "\(fmt1($0)) ft" } ?? "—")
+                .frame(maxWidth: .infinity)
+            Text(elev.map { fmt1($0) } ?? "—")
+                .foregroundStyle(Theme.textDim)
+                .frame(maxWidth: .infinity)
+            TextField("—", text: soilTypeBinding(i))
+                .multilineTextAlignment(.trailing)
+                .font(.system(size: 12.5, design: .monospaced))
+                .tint(Theme.accent)
+                .frame(maxWidth: .infinity)
+        }
+        .font(.system(size: 13.5, design: .monospaced))
+        .foregroundStyle(Theme.text)
+        .padding(.vertical, 6)
+        .padding(.horizontal, 10)
+        .background(i % 2 == 0 ? Color.white.opacity(0.015) : Color.clear)
+        .overlay(alignment: .top) { Theme.line.frame(height: 1) }
+    }
+
+    private func soilTypeBinding(_ i: Int) -> Binding<String> {
+        Binding(
+            get: { i < pile.feet.count ? pile.feet[i].soilType : "" },
+            set: {
+                guard i < pile.feet.count else { return }
+                pile.feet[i].soilType = $0
+                onPersist(pile)
+            }
+        )
+    }
+
+    private var exportBlock: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Export")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(Theme.textDim)
+                .padding(.bottom, 2)
+
+            exportLabel("CSV")
+            HStack(spacing: 8) {
+                SmallActionButton(title: "Share / Save CSV…", accent: true) { shareCsv() }
+                SmallActionButton(title: copied ? "Copied ✓" : "Copy CSV") { copyCsv() }
+            }
+
+            exportLabel("SCDOT Form 700.15").padding(.top, 8)
+            HStack(spacing: 8) {
+                SmallActionButton(title: "Share / Save PDF…", accent: true) { sharePdf() }
+                SmallActionButton(title: "Share / Save Excel…", accent: true) { shareXlsx() }
+            }
+            Text("Both generate Form 700.15's fields and blow log — PDF for printing, Excel (.xlsx) with the form on one sheet and the blow log on another. Blank fields export empty; fill in 700.15 Details first for a complete form.")
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.textFaint)
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 18)
+    }
+
+    private func exportLabel(_ text: String) -> some View {
+        Text(text.uppercased())
+            .font(.system(size: 11, weight: .bold))
+            .kerning(0.5)
+            .foregroundStyle(Theme.textFaint)
+    }
+
+    private var csvPreview: some View {
+        ScrollView {
+            Text(csv)
+                .font(.system(size: 11.5, design: .monospaced))
+                .foregroundStyle(Theme.textDim)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(10)
+        }
+        .frame(height: 120)
+        .background(Theme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.line))
+        .padding(.horizontal, 20)
+        .padding(.top, 20)
+    }
+
+    private var reopenButton: some View {
+        Button("Reopen pile to keep driving", action: onReopen)
+            .buttonStyle(.plain)
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(Theme.textDim)
+            .frame(maxWidth: .infinity)
+            .padding(14)
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line))
+            .padding(.horizontal, 20)
+            .padding(.top, 16)
+    }
+
+    // MARK: - Export actions
+
+    private func shareCsv() {
+        guard let data = csv.data(using: .utf8),
+              let url = writeTempExport(data: data, filename: "\(exportBaseName(pile)).csv")
+        else { return }
+        shareItem = ShareItem(url: url)
+    }
+
+    private func copyCsv() {
+        UIPasteboard.general.string = csv
+        copied = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
+    }
+
+    private func sharePdf() {
+        // Fill the official fillable SCDOT form; fall back to the drawn
+        // replica if the bundled blank is unavailable.
+        let data = FormPDFExporter.buildFormPDF(pile) ?? PDFExporter.buildFormPDF(pile)
+        guard let url = writeTempExport(data: data, filename: "\(exportBaseName(pile)).pdf") else { return }
+        shareItem = ShareItem(url: url)
+    }
+
+    private func shareXlsx() {
+        let data = XlsxExporter.buildFormXlsx(pile)
+        guard let url = writeTempExport(data: data, filename: "\(exportBaseName(pile)).xlsx") else { return }
+        shareItem = ShareItem(url: url)
+    }
+}
