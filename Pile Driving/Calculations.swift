@@ -163,6 +163,19 @@ func fmt1(_ n: Double?) -> String {
     return String(format: "%.1f", n)
 }
 
+/// Rounds a hammer stroke height to the nearest half foot — the granularity
+/// stroke is read and recorded at in the field.
+func roundStrokeHalf(_ n: Double?) -> Double? {
+    guard let n, n.isFinite else { return nil }
+    return (n * 2).rounded() / 2
+}
+
+/// Formats an average stroke height rounded to the nearest 0.5 ft (e.g. "7.5").
+func fmtStroke(_ n: Double?) -> String {
+    guard let r = roundStrokeHalf(n) else { return "—" }
+    return String(format: "%.1f", r)
+}
+
 func fmt3(_ n: Double?) -> String {
     guard let n, n.isFinite else { return "—" }
     return String(format: "%.3f", n)

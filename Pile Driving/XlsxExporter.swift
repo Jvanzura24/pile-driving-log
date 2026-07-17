@@ -137,7 +137,7 @@ enum XlsxExporter {
         ])
         for f in pile.feet {
             let elev = Calc.footElevation(pile: pile, footMark: f.footMark)
-            let stroke = Calc.footStats(hammer: pile.hammer, foot: f).avgStroke
+            let stroke = roundStrokeHalf(Calc.footStats(hammer: pile.hammer, foot: f).avgStroke)
             sheet.row([
                 t(1, f.soilType, Style.boxed),
                 n(2, f.footMark, Style.boxed),
@@ -146,7 +146,7 @@ enum XlsxExporter {
                 concreteCol && elev != nil ? n(5, elev!, Style.boxed) : t(5, "", Style.boxed),
                 t(6, steelCol ? "☒" : "☐", Style.boxed),
                 n(7, Double(f.blows.count), Style.boxed),
-                stroke != nil ? n(8, (stroke! * 10).rounded() / 10, Style.boxed) : t(8, "", Style.boxed),
+                stroke != nil ? n(8, stroke!, Style.boxed) : t(8, "", Style.boxed),
             ])
         }
         return sheet.xml()

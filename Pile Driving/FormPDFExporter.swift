@@ -1,6 +1,7 @@
 import Foundation
 import PDFKit
 import CoreText
+import UIKit
 
 /* ---------------------------------------------------------------
    PDF export — fills the official SCDOT Form 700.15 fillable PDF
@@ -192,8 +193,8 @@ enum FormPDFExporter {
                 if steel, row < concreteNAs.count { result.append((concreteNAs[row], .check)) }
 
                 let stats = Calc.footStats(hammer: pile.hammer, foot: foot)
-                if let stroke = stats.avgStroke, row < strokes.count {
-                    result.append((strokes[row], .text(fmt1(stroke))))
+                if stats.avgStroke != nil, row < strokes.count {
+                    result.append((strokes[row], .text(fmtStroke(stats.avgStroke))))
                 }
             }
             fills[pageIndex] = result
@@ -244,11 +245,29 @@ enum FormPDFExporter {
         return newDoc.dataRepresentation()
     }
 
+    /// Font for the stamped-in values. Prefers Minion Pro if a licensed copy
+    /// is bundled and registered; otherwise uses the iOS system serif
+    /// (New York), falling back to Georgia — both close to Minion Pro in feel.
+    private static func serifFont(_ size: CGFloat) -> CTFont {
+        let minion = CTFontCreateWithName("Minion Pro" as CFString, size, nil)
+        if (CTFontCopyPostScriptName(minion) as String).range(of: "Minion", options: .caseInsensitive) != nil {
+            return minion
+        }
+        let base = UIFont.systemFont(ofSize: size)
+        let uiFont: UIFont
+        if let descriptor = base.fontDescriptor.withDesign(.serif) {
+            uiFont = UIFont(descriptor: descriptor, size: size)
+        } else {
+            uiFont = UIFont(name: "Georgia", size: size) ?? base
+        }
+        return CTFontCreateWithFontDescriptor(uiFont.fontDescriptor as CTFontDescriptor, size, nil)
+    }
+
     private static func drawText(_ string: String, in bounds: CGRect, multiline: Bool, _ ctx: CGContext) {
         guard !string.isEmpty else { return }
         let inset = bounds.insetBy(dx: 2, dy: 1)
         func attributed(_ size: CGFloat) -> CFAttributedString {
-            let font = CTFontCreateWithName("Helvetica" as CFString, size, nil)
+            let font = serifFont(size)
             let attrs: [NSAttributedString.Key: Any] = [
                 NSAttributedString.Key(kCTFontAttributeName as String): font,
                 NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 0, alpha: 1),

@@ -317,7 +317,7 @@ struct DrivingLogView: View {
             HStack(spacing: 10) {
                 ReadoutCard(label: "Last stroke", value: lastStrokeAndBpm.strokeFt.map { "\(fmt1($0)) ft" } ?? "—")
                 ReadoutCard(label: "Blow rate", value: lastStrokeAndBpm.bpm.map { "\(fmt0($0)) bpm" } ?? "—")
-                ReadoutCard(label: "Avg stroke", value: avgStrokeCur.map { "\(fmt1($0)) ft" } ?? "—")
+                ReadoutCard(label: "Avg stroke", value: avgStrokeCur != nil ? "\(fmtStroke(avgStrokeCur)) ft" : "—")
             }
             .padding(.top, 14)
 

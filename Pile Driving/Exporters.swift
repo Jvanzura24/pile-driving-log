@@ -14,7 +14,7 @@ func buildCsv(_ pile: Pile) -> String {
         rows.append([
             fmtNum(f.footMark),
             String(f.blows.count),
-            s.avgStroke.map { String(format: "%.2f", $0) } ?? "",
+            roundStrokeHalf(s.avgStroke).map { String(format: "%.1f", $0) } ?? "",
             s.avgBpm.map { String(format: "%.1f", $0) } ?? "",
             String(format: "%.1f", s.durationS),
             f.soilType,

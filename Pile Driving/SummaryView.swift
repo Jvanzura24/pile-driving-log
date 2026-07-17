@@ -165,7 +165,7 @@ struct SummaryView: View {
                 .foregroundStyle(Theme.accent)
                 .fontWeight(.bold)
                 .frame(maxWidth: .infinity)
-            Text(s.avgStroke.map { "\(fmt1($0)) ft" } ?? "—")
+            Text(s.avgStroke != nil ? "\(fmtStroke(s.avgStroke)) ft" : "—")
                 .frame(maxWidth: .infinity)
             Text(elev.map { fmt1($0) } ?? "—")
                 .foregroundStyle(Theme.textDim)
