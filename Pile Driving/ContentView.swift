@@ -9,6 +9,9 @@ import SwiftUI
 
 enum Screen: Equatable {
     case list, setup, log, formData, summary, reference
+    #if DEBUG
+    case pdfPreview   // screenshot support only — see jumpToDemoScreen()
+    #endif
 }
 
 struct ContentView: View {
@@ -49,6 +52,7 @@ struct ContentView: View {
         case "summary": screen = .summary
         case "formData": screen = .formData
         case "reference": screen = .reference
+        case "pdf": screen = .pdfPreview
         default: break
         }
     }
@@ -139,6 +143,13 @@ struct ContentView: View {
 
         case .reference:
             ReferenceView(store: store, onBack: { screen = preReferenceScreen })
+
+        #if DEBUG
+        case .pdfPreview:
+            if let p = pile {
+                DemoPDFScreen(pile: p, onBack: { screen = .summary })
+            }
+        #endif
         }
     }
 

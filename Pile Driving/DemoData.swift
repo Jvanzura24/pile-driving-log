@@ -1,5 +1,7 @@
 #if DEBUG
 import Foundation
+import SwiftUI
+import PDFKit
 
 /* ---------------------------------------------------------------
    Screenshot demo data — DEBUG builds only.
@@ -175,5 +177,52 @@ extension PileStore {
         f.dateFormat = "MM/dd/yyyy"
         return f.string(from: Date())
     }
+}
+
+/* ---------------------------------------------------------------
+   Screenshot-only screen: renders the filled 700.15 PDF export
+   in-app so App Store screenshots can show the auto-filled form.
+   Reached via "-demoScreen pdf" (see ContentView.jumpToDemoScreen).
+------------------------------------------------------------------*/
+
+struct DemoPDFScreen: View {
+    let pile: Pile
+    let onBack: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScreenHeader(title: "Form 700.15 — Filled by App") {
+                Button("‹ Summary", action: onBack)
+                    .font(.system(size: 16))
+                    .foregroundStyle(Theme.textDim)
+            } right: {
+                EmptyView()
+            }
+
+            DemoPDFKitView(data: FormPDFExporter.buildFormPDF(pile) ?? PDFExporter.buildFormPDF(pile))
+
+            HStack(spacing: 8) {
+                SmallActionButton(title: "Share / Save PDF…", accent: true) {}
+                SmallActionButton(title: "Share / Save Excel…", accent: true) {}
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+        }
+        .background(Theme.bg)
+    }
+}
+
+private struct DemoPDFKitView: UIViewRepresentable {
+    let data: Data
+
+    func makeUIView(context: Context) -> PDFView {
+        let v = PDFView()
+        v.document = PDFDocument(data: data)
+        v.autoScales = true
+        v.backgroundColor = UIColor(Theme.bg)
+        return v
+    }
+
+    func updateUIView(_ uiView: PDFView, context: Context) {}
 }
 #endif
