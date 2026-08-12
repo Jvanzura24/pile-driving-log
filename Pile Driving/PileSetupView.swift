@@ -4,15 +4,22 @@ struct PileSetupView: View {
     @State private var form: Pile
     let isEdit: Bool
     let onCancel: () -> Void
+    let onAgencyChange: (DOTAgency) -> Void
     let onSave: (Pile) -> Void
 
     @State private var presetMfr = ""
     @State private var presetModel = ""
 
-    init(pile: Pile, onCancel: @escaping () -> Void, onSave: @escaping (Pile) -> Void) {
+    init(
+        pile: Pile,
+        onCancel: @escaping () -> Void,
+        onAgencyChange: @escaping (DOTAgency) -> Void = { _ in },
+        onSave: @escaping (Pile) -> Void
+    ) {
         _form = State(initialValue: pile)
         isEdit = !pile.feet.isEmpty || !pile.current.blows.isEmpty
         self.onCancel = onCancel
+        self.onAgencyChange = onAgencyChange
         self.onSave = onSave
     }
 
@@ -53,9 +60,32 @@ struct PileSetupView: View {
 
     // MARK: - Project
 
+    private var agencySelection: Binding<String> {
+        Binding(
+            get: { form.dotAgency.rawValue },
+            set: {
+                let previousDefault = form.dotAgency.practicalRefusalBlowsPerFoot
+                let agency = DOTAgency(rawValue: $0) ?? .scdot
+                form.agency = agency
+                if form.criteria.practicalRefusalBlowsPerFoot.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                    form.criteria.practicalRefusalBlowsPerFoot == previousDefault {
+                    form.criteria.practicalRefusalBlowsPerFoot = agency.practicalRefusalBlowsPerFoot
+                }
+                onAgencyChange(agency)
+            }
+        )
+    }
+
     private var projectSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("Project")
+            LabeledField(label: "DOT / State") {
+                ThemedPicker(
+                    options: DOTAgency.allCases.map(\.rawValue),
+                    labels: DOTAgency.allCases.map(\.displayName),
+                    selection: agencySelection
+                )
+            }
             LabeledField(label: "Location") {
                 ThemedTextField(placeholder: "e.g. SR-9 over Cedar Creek", text: $form.location)
             }
@@ -79,7 +109,7 @@ struct PileSetupView: View {
             LabeledField(label: "Pile length, excluding point (ft)") {
                 ThemedTextField(text: $form.pileLengthFt, keyboard: .decimalPad)
             }
-            Text("Design load, resistance, cushion, elevations, and other SCDOT 700.15 fields are on the \"700.15 Details\" screen — reachable from the driving log or summary screen.")
+            Text("Design load, resistance, cushion, elevations, and other \(form.dotAgency.shortName) \(form.dotAgency.formTitle) fields are on the details screen — reachable from the driving log or summary screen.")
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.textFaint)
                 .padding(.bottom, 4)
@@ -95,7 +125,7 @@ struct PileSetupView: View {
 
             NAField(label: "Template elevation (ft)", text: $form.formData.templateElev, na: $form.formData.templateElevNA, numeric: true, signed: true)
 
-            Text("Foot mark tracks cumulative depth driven, starting from the value above. Template elevation carries over to the driving screen as a live reference and populates the 700.15 tip-elevation columns automatically — it can also be set or changed from the driving screen. You can switch between 1 ft, 6 in, and 2 in depth increments mid-drive.")
+            Text("Foot mark tracks cumulative depth driven, starting from the value above. Template elevation carries over to the driving screen as a live reference and populates the selected DOT form's tip-elevation columns automatically — it can also be set or changed from the driving screen. You can switch between 1 ft, 6 in, and 2 in depth increments mid-drive.")
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.textFaint)
                 .padding(.bottom, 4)
@@ -158,6 +188,10 @@ struct PileSetupView: View {
             LabeledField(label: "Practical refusal (blows per foot)") {
                 ThemedTextField(placeholder: "e.g. 60", text: $form.criteria.practicalRefusalBlowsPerFoot, keyboard: .decimalPad)
             }
+            Text(form.dotAgency.practicalRefusalDescription)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.textFaint)
+                .padding(.bottom, 4)
         }
     }
 

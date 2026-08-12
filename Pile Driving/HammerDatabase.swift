@@ -19,15 +19,62 @@ struct HammerSpec {
 
 /* Reference hammer specs, compiled from published manufacturer literature
    (ICEUSA.com product catalog; GeoQuip USA / Dawson hydraulic hammer spec
-   sheets; Bauer-Pileco diesel hammer brochure). Ram weight and rated energy
-   are the figures manufacturers publish for each model — actual field
-   performance depends on fuel setting, stroke, and hammer condition, so
-   treat these as a starting point and confirm against the hammer's data
-   plate. */
+   sheets; Bauer-Pileco diesel hammer brochure; APE figures from the GRLWEAP
+   hammer database published by Pile Dynamics; DELMAG figures from the
+   official DELMAG diesel pile hammer brochure, 10/2018 edition). Ram weight
+   and rated energy are the figures manufacturers publish for each model —
+   actual field performance depends on fuel setting, stroke, and hammer
+   condition, so treat these as a starting point and confirm against the
+   hammer's data plate. */
 enum HammerDatabase {
-    static let manufacturers = ["ICE", "GeoQuip (Dawson)", "Pileco"]
+    static let manufacturers = ["APE", "Delmag", "ICE", "GeoQuip (Dawson)", "Pileco"]
 
     static let byManufacturer: [String: [HammerSpec]] = [
+        "APE": [
+            HammerSpec(model: "D1-42", type: "Diesel – open end", ramWeightLb: 208, ratedEnergyFtLb: 1317),
+            HammerSpec(model: "D8-42", type: "Diesel – open end", ramWeightLb: 1760, ratedEnergyFtLb: 19800),
+            HammerSpec(model: "D12-42", type: "Diesel – open end", ramWeightLb: 2646, ratedEnergyFtLb: 29767),
+            HammerSpec(model: "D16-42", type: "Diesel – open end", ramWeightLb: 3528, ratedEnergyFtLb: 39690),
+            HammerSpec(model: "D19-42", type: "Diesel – open end", ramWeightLb: 4189, ratedEnergyFtLb: 47126),
+            HammerSpec(model: "D25-42", type: "Diesel – open end", ramWeightLb: 5512, ratedEnergyFtLb: 62010),
+            HammerSpec(model: "D30-42", type: "Diesel – open end", ramWeightLb: 6615, ratedEnergyFtLb: 74419),
+            HammerSpec(model: "D36-42", type: "Diesel – open end", ramWeightLb: 7938, ratedEnergyFtLb: 89303),
+            HammerSpec(model: "D46-42", type: "Diesel – open end", ramWeightLb: 10143, ratedEnergyFtLb: 114109),
+            HammerSpec(model: "D50-42", type: "Diesel – open end", ramWeightLb: 11025, ratedEnergyFtLb: 124031),
+            HammerSpec(model: "D62-42", type: "Diesel – open end", ramWeightLb: 13671, ratedEnergyFtLb: 153799),
+            HammerSpec(model: "D70-42", type: "Diesel – open end", ramWeightLb: 15435, ratedEnergyFtLb: 173644),
+            HammerSpec(model: "D80-42", type: "Diesel – open end", ramWeightLb: 17640, ratedEnergyFtLb: 198450),
+            HammerSpec(model: "D100-42", type: "Diesel – open end", ramWeightLb: 22050, ratedEnergyFtLb: 248062),
+            HammerSpec(model: "D125-42", type: "Diesel – open end", ramWeightLb: 27563, ratedEnergyFtLb: 310084),
+            HammerSpec(model: "D138-42", type: "Diesel – open end", ramWeightLb: 30400, ratedEnergyFtLb: 342000),
+            HammerSpec(model: "D160-42", type: "Diesel – open end", ramWeightLb: 35280, ratedEnergyFtLb: 396900),
+            HammerSpec(model: "D180-42", type: "Diesel – open end", ramWeightLb: 39690, ratedEnergyFtLb: 446512),
+            HammerSpec(model: "D220-42", type: "Diesel – open end", ramWeightLb: 48460, ratedEnergyFtLb: 540814),
+            HammerSpec(model: "D225-42", type: "Diesel – open end", ramWeightLb: 49600, ratedEnergyFtLb: 558000),
+        ],
+        "Delmag": [
+            HammerSpec(model: "D6-32", type: "Diesel – open end", ramWeightLb: 1320, ratedEnergyFtLb: 14015),
+            HammerSpec(model: "D8-22", type: "Diesel – open end", ramWeightLb: 1765, ratedEnergyFtLb: 19915),
+            HammerSpec(model: "D12-42", type: "Diesel – open end", ramWeightLb: 2820, ratedEnergyFtLb: 33930),
+            HammerSpec(model: "D12-52", type: "Diesel – open end", ramWeightLb: 2820, ratedEnergyFtLb: 33930),
+            HammerSpec(model: "D16-32", type: "Diesel – open end", ramWeightLb: 3530, ratedEnergyFtLb: 39830),
+            HammerSpec(model: "D19-42", type: "Diesel – open end", ramWeightLb: 4010, ratedEnergyFtLb: 48680),
+            HammerSpec(model: "D19-52", type: "Diesel – open end", ramWeightLb: 4010, ratedEnergyFtLb: 48680),
+            HammerSpec(model: "D25-32", type: "Diesel – open end", ramWeightLb: 5510, ratedEnergyFtLb: 66380),
+            HammerSpec(model: "D25-52", type: "Diesel – open end", ramWeightLb: 5510, ratedEnergyFtLb: 66380),
+            HammerSpec(model: "D30-32", type: "Diesel – open end", ramWeightLb: 6610, ratedEnergyFtLb: 75970),
+            HammerSpec(model: "D30-52", type: "Diesel – open end", ramWeightLb: 6610, ratedEnergyFtLb: 75970),
+            HammerSpec(model: "D36-32", type: "Diesel – open end", ramWeightLb: 7940, ratedEnergyFtLb: 90720),
+            HammerSpec(model: "D46-32", type: "Diesel – open end", ramWeightLb: 10140, ratedEnergyFtLb: 122435),
+            HammerSpec(model: "D62-22", type: "Diesel – open end", ramWeightLb: 13640, ratedEnergyFtLb: 165215),
+            HammerSpec(model: "D80-23", type: "Diesel – open end", ramWeightLb: 17600, ratedEnergyFtLb: 212420),
+            HammerSpec(model: "D100-13", type: "Diesel – open end", ramWeightLb: 22000, ratedEnergyFtLb: 265520),
+            HammerSpec(model: "D150-42", type: "Diesel – open end", ramWeightLb: 33000, ratedEnergyFtLb: 377630),
+            HammerSpec(model: "D200-42", type: "Diesel – open end", ramWeightLb: 44000, ratedEnergyFtLb: 503036),
+            HammerSpec(model: "D260-32", type: "Diesel – open end", ramWeightLb: 57320, ratedEnergyFtLb: 638000),
+            HammerSpec(model: "D300-32", type: "Diesel – open end", ramWeightLb: 66140, ratedEnergyFtLb: 739000),
+            HammerSpec(model: "D400-32", type: "Diesel – open end", ramWeightLb: 88190, ratedEnergyFtLb: 984600),
+        ],
         "ICE": [
             HammerSpec(model: "I-8V2", type: "Diesel – open end", ramWeightLb: 1764, ratedEnergyFtLb: 20675),
             HammerSpec(model: "I-12V2", type: "Diesel – open end", ramWeightLb: 2822, ratedEnergyFtLb: 32330),

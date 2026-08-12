@@ -1,12 +1,12 @@
 import Combine
 import Foundation
 
-/// Persists piles, the pile index, and the Section 711 spec notes as JSON
+/// Persists piles, the pile index, and DOT reference notes as JSON
 /// files in the app's Documents directory. All data is local to this device.
 @MainActor
 final class PileStore: ObservableObject {
     @Published private(set) var index: [PileMeta] = []
-    @Published var specNotes: [SpecNote] = []
+    @Published private var specNotesByAgency: [DOTAgency: [SpecNote]] = [:]
 
     private let fm = FileManager.default
 
@@ -15,7 +15,8 @@ final class PileStore: ObservableObject {
     }
     private var pilesDir: URL { docsURL.appendingPathComponent("piles", isDirectory: true) }
     private var indexURL: URL { docsURL.appendingPathComponent("pile-index.json") }
-    private var notesURL: URL { docsURL.appendingPathComponent("spec-711-notes.json") }
+    private var notesURL: URL { docsURL.appendingPathComponent("spec-notes.json") }
+    private var legacyNotesURL: URL { docsURL.appendingPathComponent("spec-711-notes.json") }
 
     init() {
         try? fm.createDirectory(at: pilesDir, withIntermediateDirectories: true)
@@ -24,10 +25,13 @@ final class PileStore: ObservableObject {
             index = decoded
         }
         if let data = try? Data(contentsOf: notesURL),
-           let decoded = try? JSONDecoder().decode([SpecNote].self, from: data) {
-            specNotes = decoded
+           let decoded = try? JSONDecoder().decode([DOTAgency: [SpecNote]].self, from: data) {
+            specNotesByAgency = decoded
+        } else if let data = try? Data(contentsOf: legacyNotesURL),
+                  let decoded = try? JSONDecoder().decode([SpecNote].self, from: data) {
+            specNotesByAgency[.scdot] = decoded
         } else {
-            specNotes = SpecNote.seed
+            specNotesByAgency[.scdot] = SpecNote.seed(for: .scdot)
         }
         #if DEBUG
         seedDemoDataIfRequested()
@@ -40,7 +44,11 @@ final class PileStore: ObservableObject {
 
     func loadPile(id: String) -> Pile? {
         guard let data = try? Data(contentsOf: pileURL(id)) else { return nil }
-        return try? JSONDecoder().decode(Pile.self, from: data)
+        guard var pile = try? JSONDecoder().decode(Pile.self, from: data) else { return nil }
+        if pile.dotAgency == .tdot, pile.formData.tdot.isEmpty {
+            pile.formData.tdot = pile.formData.gdot
+        }
+        return pile
     }
 
     func save(_ pile: Pile) {
@@ -68,8 +76,34 @@ final class PileStore: ObservableObject {
         }
     }
 
-    func saveSpecNotes() {
-        if let data = try? JSONEncoder().encode(specNotes) {
+    func specNotes(for agency: DOTAgency) -> [SpecNote] {
+        specNotesByAgency[agency] ?? SpecNote.seed(for: agency)
+    }
+
+    func addSpecNote(_ text: String, for agency: DOTAgency) {
+        var notes = specNotes(for: agency)
+        notes.append(SpecNote(text: text))
+        specNotesByAgency[agency] = notes
+        saveSpecNotes()
+    }
+
+    func updateSpecNote(id: String, text: String, for agency: DOTAgency) {
+        var notes = specNotes(for: agency)
+        guard let i = notes.firstIndex(where: { $0.id == id }) else { return }
+        notes[i].text = text
+        specNotesByAgency[agency] = notes
+        saveSpecNotes()
+    }
+
+    func deleteSpecNote(id: String, for agency: DOTAgency) {
+        var notes = specNotes(for: agency)
+        notes.removeAll { $0.id == id }
+        specNotesByAgency[agency] = notes
+        saveSpecNotes()
+    }
+
+    private func saveSpecNotes() {
+        if let data = try? JSONEncoder().encode(specNotesByAgency) {
             try? data.write(to: notesURL, options: .atomic)
         }
     }

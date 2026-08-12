@@ -16,10 +16,12 @@ enum Screen: Equatable {
 
 struct ContentView: View {
     @StateObject private var store = PileStore()
+    @AppStorage("hasSeenOnboardingWalkthrough") private var hasSeenOnboardingWalkthrough = false
     @State private var screen: Screen = .list
     @State private var preReferenceScreen: Screen = .list
     @State private var pile: Pile?
     @State private var errorMessage = ""
+    @State private var showOnboardingWalkthrough = false
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
@@ -31,10 +33,21 @@ struct ContentView: View {
         }
         .preferredColorScheme(.dark)
         .tint(Theme.accent)
+        .sheet(isPresented: $showOnboardingWalkthrough) {
+            OnboardingWalkthroughView {
+                hasSeenOnboardingWalkthrough = true
+                showOnboardingWalkthrough = false
+            }
+            .interactiveDismissDisabled()
+        }
         .onAppear {
             #if DEBUG
             jumpToDemoScreen()
+            if CommandLine.arguments.contains("-demoScreen") { return }
             #endif
+            if !hasSeenOnboardingWalkthrough {
+                showOnboardingWalkthrough = true
+            }
         }
     }
 
@@ -73,6 +86,9 @@ struct ContentView: View {
                     pile: p,
                     onCancel: {
                         screen = (p.feet.isEmpty && p.current.blows.isEmpty) ? .list : .log
+                    },
+                    onAgencyChange: { agency in
+                        pile?.agency = agency
                     },
                     onSave: { saved in
                         var s = saved
@@ -142,7 +158,12 @@ struct ContentView: View {
             }
 
         case .reference:
-            ReferenceView(store: store, onBack: { screen = preReferenceScreen })
+            ReferenceView(
+                agency: pile?.dotAgency ?? .scdot,
+                store: store,
+                onBack: { screen = preReferenceScreen },
+                onStartWalkthrough: { showOnboardingWalkthrough = true }
+            )
 
         #if DEBUG
         case .pdfPreview:
@@ -184,7 +205,7 @@ struct ContentView: View {
                 .shadow(color: .black.opacity(0.4), radius: 7, y: 4)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("SCDOT Section 711 reference")
+        .accessibilityLabel("\((pile?.dotAgency ?? .scdot).shortName) reference")
         .padding(.trailing, 18)
         .padding(.bottom, 84)
     }

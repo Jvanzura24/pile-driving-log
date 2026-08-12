@@ -144,7 +144,7 @@ struct DrivingLogView: View {
     }
 
     private var detailsBar: some View {
-        Button("700.15 Details", action: onEditFormData)
+        Button("\(pile.dotAgency.formTitle) Details", action: onEditFormData)
             .font(.system(size: 12.5, weight: .bold))
             .foregroundStyle(Theme.accent)
             .frame(maxWidth: .infinity)

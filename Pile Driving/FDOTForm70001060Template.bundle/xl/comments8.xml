@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<comments xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="xr" xmlns:xr="http://schemas.microsoft.com/office/spreadsheetml/2014/revision"><authors><author>Robert Anthony Hipworth</author></authors><commentList><comment ref="G21" authorId="0" shapeId="0" xr:uid="{00000000-0006-0000-0600-000001000000}"><text><r><rPr><sz val="9"/><color indexed="81"/><rFont val="Tahoma"/><family val="2"/></rPr><t xml:space="preserve">
+"Notes 29-60" sheet:
+"Page _ of _" numbering is triggered &amp; applied to the top of this sheet when the user inputs the:
+1st entry in Pile Activity table (cell B12) and/or text is input into this Note 29 (cell G21).
+</t></r></text></comment></commentList></comments>

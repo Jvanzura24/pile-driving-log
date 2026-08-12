@@ -8,14 +8,16 @@ func hammerTypeText(_ hammer: Hammer) -> String {
 // MARK: - CSV
 
 func buildCsv(_ pile: Pile) -> String {
-    var rows: [[String]] = [["Foot Mark", "Blows", "Avg Stroke (ft)", "Avg BPM", "Duration (s)", "Soil Type"]]
+    var rows: [[String]] = [["Foot Mark", "Blows", "Avg Stroke (ft)", "Avg BPM", "Tip Elev (ft)", "Duration (s)", "Soil Type"]]
     for f in pile.feet {
         let s = Calc.footStats(hammer: pile.hammer, foot: f)
+        let elev = Calc.footElevation(pile: pile, footMark: f.footMark)
         rows.append([
             fmtNum(f.footMark),
             String(f.blows.count),
             roundStrokeHalf(s.avgStroke).map { String(format: "%.1f", $0) } ?? "",
             s.avgBpm.map { String(format: "%.1f", $0) } ?? "",
+            elev.map { String(format: "%.1f", $0) } ?? "",
             String(format: "%.1f", s.durationS),
             f.soilType,
         ])

@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// SCDOT Form 700.15 (Rev. 12/2024) details. Fields left blank print as
-/// empty on the exported form.
+/// State DOT form details. Fields left blank print as empty on the exported form.
 struct FormDataView: View {
     let pile: Pile
     let onCancel: () -> Void
@@ -18,7 +17,7 @@ struct FormDataView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ScreenHeader(title: "700.15 Details") {
+            ScreenHeader(title: "\(pile.dotAgency.formTitle) Details") {
                 Button("Cancel", action: onCancel)
                     .font(.system(size: 16))
                     .foregroundStyle(Theme.textDim)
@@ -28,17 +27,12 @@ struct FormDataView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("These map onto SCDOT Form 700.15 (Rev. 12/2024). Fields left blank print as empty on the exported form.")
+                    Text("These map onto the selected \(pile.dotAgency.shortName) \(pile.dotAgency.formTitle). Fields left blank print as empty on the exported form.")
                         .font(.system(size: 12.5))
                         .foregroundStyle(Theme.textFaint)
                         .padding(.bottom, 14)
 
-                    contractSection
-                    pileSection
-                    hammerCriteriaSection
-                    elevationsSection
-                    alignmentSection
-                    additionalSection
+                    detailSections
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 16)
@@ -48,7 +42,7 @@ struct FormDataView: View {
         }
         .background(Theme.bg)
         .safeAreaInset(edge: .bottom) {
-            PrimaryButton(title: "Save 700.15 Details") {
+            PrimaryButton(title: "Save \(pile.dotAgency.formTitle) Details") {
                 var p = pile
                 p.formData = fd
                 onSave(p)
@@ -57,6 +51,43 @@ struct FormDataView: View {
             .padding(.vertical, 14)
             .background(Theme.bg)
             .overlay(alignment: .top) { Theme.line.frame(height: 1) }
+        }
+    }
+
+    @ViewBuilder private var detailSections: some View {
+        switch pile.dotAgency {
+        case .scdot:
+            contractSection
+            pileSection
+            hammerCriteriaSection
+            elevationsSection
+            alignmentSection
+            additionalSection
+        case .gdot, .tdot:
+            gdotProjectSection
+            gdotHammerCriteriaSection
+            gdotFoundationSection
+            gdotInspectionSection
+            additionalSection
+        case .fdot:
+            fdotProjectSection
+            fdotDrivingCriteriaSection
+            fdotPileDataSection
+            fdotSurveyElevationSection
+            fdotActivitySection
+            additionalSection
+        case .ncdot:
+            ncdotProjectSection
+            ncdotPileElevationSection
+            ncdotHammerCushionSection
+            ncdotSheetRemarksSection
+            additionalSection
+        case .vdot:
+            vdotProjectSection
+            vdotHammerCapacitySection
+            vdotElevationReferenceSection
+            vdotRefusalReboundSection
+            additionalSection
         }
     }
 
@@ -221,5 +252,458 @@ struct FormDataView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.line))
         }
+    }
+
+    // MARK: - GDOT / TDOT
+
+    private var gdotLikeAgencyName: String { pile.dotAgency.shortName }
+
+    private func gdotLikeField(_ keyPath: WritableKeyPath<GDOTFormData, String>) -> Binding<String> {
+        Binding(
+            get: {
+                if pile.dotAgency == .tdot {
+                    return fd.tdot[keyPath: keyPath]
+                }
+                return fd.gdot[keyPath: keyPath]
+            },
+            set: { value in
+                if pile.dotAgency == .tdot {
+                    fd.tdot[keyPath: keyPath] = value
+                } else {
+                    fd.gdot[keyPath: keyPath] = value
+                }
+            }
+        )
+    }
+
+    private var vdotInspectorBinding: Binding<String> {
+        Binding(
+            get: { fd.vdot.inspector.isEmpty ? fd.gdot.inspector : fd.vdot.inspector },
+            set: { fd.vdot.inspector = $0 }
+        )
+    }
+
+    private var gdotProjectSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle("\(gdotLikeAgencyName) Project")
+            HStack(spacing: 10) {
+                LabeledField(label: "Date") { ThemedTextField(placeholder: "YYYY-MM-DD", text: $fd.date) }
+                LabeledField(label: "Project #") { ThemedTextField(text: $fd.projectNumber) }
+                LabeledField(label: "Contract #") { ThemedTextField(text: $fd.contractNumber) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "County / Route") { ThemedTextField(text: gdotLikeField(\.countyRoute)) }
+                LabeledField(label: "Station") { ThemedTextField(text: gdotLikeField(\.station)) }
+            }
+            LabeledField(label: "Inspector") { ThemedTextField(text: gdotLikeField(\.inspector)) }
+        }
+    }
+
+    private var gdotHammerCriteriaSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle("\(gdotLikeAgencyName) Hammer & Criteria")
+            HStack(spacing: 10) {
+                LabeledField(label: "Serial #") { ThemedTextField(text: $fd.serialNumber) }
+                LabeledField(label: "Energy / blow") { ThemedTextField(text: $fd.energyPerBlow, keyboard: .decimalPad) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Required resistance") { ThemedTextField(text: $fd.requiredDrivingResistanceTons, keyboard: .decimalPad) }
+                LabeledField(label: "Achieved resistance") { ThemedTextField(text: $fd.achievedDrivingResistanceTons, keyboard: .decimalPad) }
+            }
+            LabeledField(label: "Driving criteria") { ThemedTextField(text: $fd.drivingCriteria) }
+            LabeledField(label: "Hammer cushion") { ThemedTextField(text: gdotLikeField(\.hammerCushion)) }
+        }
+    }
+
+    private var gdotFoundationSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle("\(gdotLikeAgencyName) Foundation")
+            HStack(spacing: 10) {
+                LabeledField(label: "Footing") { ThemedTextField(text: gdotLikeField(\.footing)) }
+                LabeledField(label: "Pay item #") { ThemedTextField(text: gdotLikeField(\.payItemNumber)) }
+                LabeledField(label: "Work order #") { ThemedTextField(text: gdotLikeField(\.workOrderNumber)) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Plan tip elev.") { ThemedTextField(text: gdotLikeField(\.planTipElevation), keyboard: .numbersAndPunctuation) }
+                LabeledField(label: "Final tip elev.") { ThemedTextField(text: gdotLikeField(\.finalTipElevation), keyboard: .numbersAndPunctuation) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Pile head elev.") { ThemedTextField(text: gdotLikeField(\.pileHeadElevation), keyboard: .numbersAndPunctuation) }
+                LabeledField(label: "Ground elev.") { ThemedTextField(text: gdotLikeField(\.groundElevation), keyboard: .numbersAndPunctuation) }
+            }
+            LabeledField(label: "Predrill / preform method") { ThemedTextField(text: gdotLikeField(\.predrillMethod)) }
+        }
+    }
+
+    private var gdotInspectionSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle("\(gdotLikeAgencyName) Inspection")
+            HStack(spacing: 10) {
+                LabeledField(label: "Weather") { ThemedTextField(text: gdotLikeField(\.weather)) }
+                LabeledField(label: "Temperature") { ThemedTextField(text: gdotLikeField(\.temperature), keyboard: .decimalPad) }
+            }
+            LabeledField(label: "Project engineer") { ThemedTextField(text: gdotLikeField(\.projectEngineer)) }
+            multilineField(title: "\(gdotLikeAgencyName) remarks", text: gdotLikeField(\.remarks))
+        }
+    }
+
+    // MARK: - FDOT
+
+    private var fdotProjectSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle("FDOT Project")
+            HStack(spacing: 10) {
+                LabeledField(label: "Date") { ThemedTextField(placeholder: "YYYY-MM-DD", text: $fd.date) }
+                LabeledField(label: "Project #") { ThemedTextField(text: $fd.projectNumber) }
+                LabeledField(label: "Contract #") { ThemedTextField(text: $fd.contractNumber) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Roadway") { ThemedTextField(text: $fd.roadNumber) }
+                LabeledField(label: "C/L pier/bent station") { ThemedTextField(text: $fd.fdot.centerlinePierBentStation) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Subcontractor") { ThemedTextField(text: $fd.fdot.subcontractor) }
+                LabeledField(label: "Pile material") { ThemedPicker(options: ["", "Steel", "Concrete"], labels: ["—", "Steel", "Concrete"], selection: $fd.pileMaterial) }
+            }
+        }
+    }
+
+    private var fdotDrivingCriteriaSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle("FDOT Driving Criteria")
+            HStack(spacing: 10) {
+                LabeledField(label: "DC2 elev.") { ThemedTextField(text: $fd.fdot.dc2Elevation, keyboard: .numbersAndPunctuation) }
+                LabeledField(label: "DC max stroke") { ThemedTextField(text: $fd.fdot.dcMaxStroke, keyboard: .decimalPad) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Min stroke req'd for PR") { ThemedTextField(text: $fd.fdot.practicalRefusalMinStroke, keyboard: .decimalPad) }
+                LabeledField(label: "Scour elev.") { ThemedTextField(text: $fd.fdot.scourElevation, keyboard: .numbersAndPunctuation) }
+            }
+            LabeledField(label: "Driving criteria notes") { ThemedTextField(text: $fd.drivingCriteria) }
+            HStack(spacing: 10) {
+                LabeledField(label: "Pile cushion thickness/material") { ThemedTextField(text: $fd.pileCushionTypeThickness) }
+                LabeledField(label: "Hammer cushion thickness/material") { ThemedTextField(text: $fd.fdot.hammerCushion) }
+            }
+        }
+    }
+
+    private var fdotPileDataSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle("FDOT Pile Data")
+            HStack(spacing: 10) {
+                LabeledField(label: "Pay item #") { ThemedTextField(text: $fd.fdot.payItemNumber) }
+                LabeledField(label: "Work order #") { ThemedTextField(text: $fd.fdot.workOrderNumber) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Manufactured by") { ThemedTextField(text: $fd.fdot.manufacturedBy) }
+                LabeledField(label: "MFR's pile #") { ThemedTextField(text: $fd.fdot.manufacturerPileNumber) }
+            }
+            LabeledField(label: "Date cast") { ThemedTextField(placeholder: "YYYY-MM-DD", text: $fd.datePileCast) }
+        }
+    }
+
+    private var fdotSurveyElevationSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle("FDOT Survey & Elevations")
+            HStack(spacing: 10) {
+                LabeledField(label: "REF elev.") { ThemedTextField(text: $fd.templateElev, keyboard: .numbersAndPunctuation) }
+                LabeledField(label: "REF description") { ThemedTextField(text: $fd.fdot.referenceDescription) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Min tip elev.") { ThemedTextField(text: fdotMinTipBinding, keyboard: .numbersAndPunctuation) }
+                LabeledField(label: "Pile cutoff elev.") { ThemedTextField(text: $fd.pileCutOffElev, keyboard: .numbersAndPunctuation) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "TBM/BM elev.") { ThemedTextField(text: $fd.fdot.tbmBmElevation, keyboard: .numbersAndPunctuation) }
+                LabeledField(label: "TBM/BM rod read") { ThemedTextField(text: $fd.fdot.tbmBmRodRead, keyboard: .numbersAndPunctuation) }
+                LabeledField(label: "H.I. elev.") { ThemedTextField(text: $fd.fdot.hiElevation, keyboard: .numbersAndPunctuation) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Pre-drilled elev.") { ThemedTextField(text: $fd.bottomElevPredrilledHole, keyboard: .numbersAndPunctuation) }
+                LabeledField(label: "Preformed elev.") { ThemedTextField(text: $fd.fdot.preformedElevation, keyboard: .numbersAndPunctuation) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Ground rod read") { ThemedTextField(text: $fd.fdot.groundRodRead, keyboard: .numbersAndPunctuation) }
+                LabeledField(label: "Ground elev.") { ThemedTextField(text: $fd.originalGroundElev, keyboard: .numbersAndPunctuation) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Bottom excav. rod read") { ThemedTextField(text: $fd.fdot.bottomExcavationRodRead, keyboard: .numbersAndPunctuation) }
+                LabeledField(label: "Bottom excav. elev.") { ThemedTextField(text: $fd.fdot.bottomExcavationElevation, keyboard: .numbersAndPunctuation) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Pile head rod read") { ThemedTextField(text: $fd.fdot.pileHeadRodRead, keyboard: .numbersAndPunctuation) }
+                LabeledField(label: "Pile head elev.") { ThemedTextField(text: $fd.fdot.pileHeadElevation, keyboard: .numbersAndPunctuation) }
+                LabeledField(label: "Pile tip elev.") { ThemedTextField(text: $fd.fdot.pileTipElevation, keyboard: .numbersAndPunctuation) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Soil plug elev.") { ThemedTextField(text: $fd.fdot.soilPlugElevation, keyboard: .numbersAndPunctuation) }
+                LabeledField(label: "Natural ground elev.") { ThemedTextField(text: $fd.fdot.naturalGroundElevation, keyboard: .numbersAndPunctuation) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Plumb / batter") { ThemedPicker(options: ["PLUMB", "BATTER"], selection: $fd.fdot.plumbOrBatter) }
+                LabeledField(label: "Batter vertical") { ThemedTextField(text: $fd.fdot.batterVertical, keyboard: .decimalPad) }
+                LabeledField(label: "Batter horizontal") { ThemedTextField(text: $fd.fdot.batterHorizontal, keyboard: .decimalPad) }
+            }
+        }
+    }
+
+    private var fdotActivitySection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle("FDOT Activity")
+            HStack(spacing: 10) {
+                LabeledField(label: "Pile activity") { ThemedTextField(text: $fd.fdot.activity) }
+                LabeledField(label: "Start time") { ThemedTextField(placeholder: "HH:MM", text: $fd.startTime) }
+                LabeledField(label: "Stop time") { ThemedTextField(placeholder: "HH:MM", text: $fd.stopTime) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Weather") { ThemedTextField(text: $fd.fdot.weather) }
+                LabeledField(label: "Temp F") { ThemedTextField(text: $fd.fdot.temperature, keyboard: .decimalPad) }
+            }
+            multilineField(title: "Pile activity notes", text: $fd.fdot.activityNotes)
+        }
+    }
+
+    // MARK: - NCDOT
+
+    private var ncdotProjectSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle("NCDOT Project")
+            HStack(spacing: 10) {
+                LabeledField(label: "Personnel") { ThemedTextField(text: $fd.ncdot.personnel) }
+                LabeledField(label: "Description") { ThemedTextField(text: $fd.ncdot.description) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Structure No.") { ThemedTextField(text: structureBinding) }
+                LabeledField(label: "Project No.") { ThemedTextField(text: $fd.projectNumber) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Station") { ThemedTextField(text: $fd.ncdot.station) }
+                LabeledField(label: "TIP No.") { ThemedTextField(text: $fd.ncdot.tipNumber) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Initial drive date") { ThemedTextField(placeholder: "YYYY-MM-DD", text: ncdotInitialDriveDateBinding) }
+                LabeledField(label: "Restrike / redrive date") { ThemedTextField(placeholder: "YYYY-MM-DD", text: $fd.ncdot.restrikeRedriveDate) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "County") { ThemedTextField(text: $fd.ncdot.county) }
+                LabeledField(label: "Bent No.") { ThemedTextField(text: bridgeBentBinding) }
+                LabeledField(label: "Pile No.") { ThemedTextField(text: pileNumberBinding) }
+            }
+        }
+    }
+
+    private var ncdotPileElevationSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle("NCDOT Pile & Elevations")
+            HStack(spacing: 10) {
+                LabeledField(label: "Pile length") { ThemedTextField(text: pileLengthBinding, keyboard: .decimalPad) }
+                LabeledField(label: "Pile type") { ThemedTextField(text: pileTypeBinding) }
+            }
+            LabeledField(label: "Required driving resistance") { ThemedTextField(text: $fd.requiredDrivingResistanceTons, keyboard: .decimalPad) }
+            HStack(spacing: 10) {
+                LabeledField(label: "Reference elevation") { ThemedTextField(text: $fd.templateElev, keyboard: .numbersAndPunctuation) }
+                LabeledField(label: "Pile cut-off elevation") { ThemedTextField(text: $fd.pileCutOffElev, keyboard: .numbersAndPunctuation) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Jetting elevation") { ThemedTextField(text: $fd.ncdot.jettingElevation, keyboard: .numbersAndPunctuation) }
+                LabeledField(label: "Ground elevation") { ThemedTextField(text: $fd.originalGroundElev, keyboard: .numbersAndPunctuation) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Final tip elevation") { ThemedTextField(text: ncdotFinalTipBinding, keyboard: .numbersAndPunctuation) }
+                LabeledField(label: "Embedded length") { ThemedTextField(text: $fd.ncdot.embeddedLength, keyboard: .decimalPad) }
+            }
+        }
+    }
+
+    private var ncdotHammerCushionSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle("NCDOT Hammer & Cushions")
+            HStack(spacing: 10) {
+                LabeledField(label: "Hammer manufacturer/model") { ThemedTextField(text: hammerMakeModelBinding) }
+                LabeledField(label: "Helmet weight") { ThemedTextField(text: $fd.ncdot.helmetWeight, keyboard: .decimalPad) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Hammer cushion material") { ThemedTextField(text: $fd.ncdot.hammerCushionMaterial) }
+                LabeledField(label: "Hammer cushion area") { ThemedTextField(text: $fd.ncdot.hammerCushionArea, keyboard: .decimalPad) }
+                LabeledField(label: "Hammer cushion thickness") { ThemedTextField(text: $fd.ncdot.hammerCushionThickness, keyboard: .decimalPad) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Pile cushion material") { ThemedTextField(text: $fd.ncdot.pileCushionMaterial) }
+                LabeledField(label: "Pile cushion area") { ThemedTextField(text: $fd.ncdot.pileCushionArea, keyboard: .decimalPad) }
+                LabeledField(label: "Pile cushion thickness") { ThemedTextField(text: $fd.ncdot.pileCushionThickness, keyboard: .decimalPad) }
+            }
+        }
+    }
+
+    private var ncdotSheetRemarksSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle("NCDOT Sheet & Remarks")
+            HStack(spacing: 10) {
+                LabeledField(label: "Sheet No.") { ThemedTextField(text: $fd.ncdot.sheetNumber, keyboard: .numberPad) }
+                LabeledField(label: "Of sheets") { ThemedTextField(text: $fd.ncdot.sheetCount, keyboard: .numberPad) }
+            }
+            multilineField(title: "NCDOT remarks", text: $fd.ncdot.remarks)
+        }
+    }
+
+    // MARK: - VDOT
+
+    private var vdotProjectSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle("VDOT Project")
+            HStack(spacing: 10) {
+                LabeledField(label: "Project") { ThemedTextField(text: $fd.projectNumber) }
+                LabeledField(label: "Date") { ThemedTextField(placeholder: "YYYY-MM-DD", text: $fd.date) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "General contractor") { ThemedTextField(text: contractorBinding) }
+                LabeledField(label: "Pile driving contractor") { ThemedTextField(text: $fd.vdot.pileDrivingContractor) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Pile No.") { ThemedTextField(text: pileNumberBinding) }
+                LabeledField(label: "Pile type / size") { ThemedTextField(text: pileTypeBinding) }
+                LabeledField(label: "Substructure unit") { ThemedTextField(text: $fd.vdot.substructureUnit) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Nearest boring No.") { ThemedTextField(text: $fd.vdot.nearestBoringNumber) }
+                LabeledField(label: "Inspector") { ThemedTextField(text: vdotInspectorBinding) }
+                LabeledField(label: "Telephone No.") { ThemedTextField(text: $fd.vdot.telephoneNumber) }
+            }
+        }
+    }
+
+    private var vdotHammerCapacitySection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle("VDOT Hammer & Capacity")
+            HStack(spacing: 10) {
+                LabeledField(label: "Bearing capacity required") { ThemedTextField(text: $fd.vdot.bearingCapacityRequired, keyboard: .decimalPad) }
+                LabeledField(label: "Req'd pile capacity (design)") { ThemedTextField(text: $fd.vdot.designPileCapacity, keyboard: .decimalPad) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Type of hammer") { ThemedTextField(text: hammerMakeModelBinding) }
+                LabeledField(label: "Manuf. rated energy") { ThemedTextField(text: $fd.energyPerBlow, keyboard: .decimalPad) }
+                LabeledField(label: "Ram weight") { ThemedTextField(text: ramWeightBinding, keyboard: .decimalPad) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Begin driving time") { ThemedTextField(placeholder: "HH:MM", text: $fd.startTime) }
+                LabeledField(label: "End driving time") { ThemedTextField(placeholder: "HH:MM", text: $fd.stopTime) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Str. range") { ThemedTextField(text: $fd.vdot.structureRange) }
+                LabeledField(label: "Pile cushion type/thickness") { ThemedTextField(text: $fd.pileCushionTypeThickness) }
+                LabeledField(label: "Pay length") { ThemedTextField(text: $fd.vdot.payLength, keyboard: .decimalPad) }
+            }
+        }
+    }
+
+    private var vdotElevationReferenceSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle("VDOT Elevations & Reference")
+            HStack(spacing: 10) {
+                LabeledField(label: "Blow counts referenced from") { ThemedTextField(text: $fd.vdot.blowCountsReferencedFrom) }
+                LabeledField(label: "Ref. elev.") { ThemedTextField(text: $fd.vdot.referenceElevation, keyboard: .numbersAndPunctuation) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Cutoff elev.") { ThemedTextField(text: $fd.vdot.cutoffElevation, keyboard: .numbersAndPunctuation) }
+                LabeledField(label: "Ground elev.") { ThemedTextField(text: $fd.vdot.groundElevation, keyboard: .numbersAndPunctuation) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Total pile length") { ThemedTextField(text: $fd.vdot.totalPileLength, keyboard: .decimalPad) }
+                LabeledField(label: "Pay length") { ThemedTextField(text: $fd.vdot.payLength, keyboard: .decimalPad) }
+                LabeledField(label: "Depth / penetration") { ThemedTextField(text: $fd.vdot.depthPenetration, keyboard: .decimalPad) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Actual tip elev.") { ThemedTextField(text: $fd.vdot.actualTipElevation, keyboard: .numbersAndPunctuation) }
+                LabeledField(label: "Plan tip elev.") { ThemedTextField(text: $fd.vdot.planTipElevation, keyboard: .numbersAndPunctuation) }
+            }
+        }
+    }
+
+    private var vdotRefusalReboundSection: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle("VDOT Refusal & Rebound")
+            HStack(spacing: 10) {
+                LabeledField(label: "Required blow count") { ThemedTextField(text: $fd.vdot.requiredBlowCount, keyboard: .decimalPad) }
+                LabeledField(label: "Stroke") { ThemedTextField(text: $fd.vdot.requiredStroke, keyboard: .decimalPad) }
+                LabeledField(label: "Blows bearing (bpf)") { ThemedTextField(text: $fd.vdot.requiredBearingBPF, keyboard: .decimalPad) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Practical refusal (bpf)") { ThemedTextField(text: $fd.vdot.practicalRefusalBPF, keyboard: .decimalPad) }
+                LabeledField(label: "Absolute refusal (bpf)") { ThemedTextField(text: $fd.vdot.absoluteRefusalBPF, keyboard: .decimalPad) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Check one") { ThemedPicker(options: ["Vert.", "Bat."], selection: $fd.vdot.verticalOrBatter) }
+                LabeledField(label: "Batter ratio") { ThemedTextField(text: $fd.vdot.batterRatio) }
+                LabeledField(label: "Prebored / jetted to elev.") { ThemedTextField(text: $fd.vdot.preboredJettedElevation, keyboard: .numbersAndPunctuation) }
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Rebound noted (in.)") { ThemedTextField(text: $fd.vdot.reboundInches, keyboard: .decimalPad) }
+                LabeledField(label: "At depth (ft)") { ThemedTextField(text: $fd.vdot.reboundDepth, keyboard: .decimalPad) }
+            }
+            multilineField(title: "Calculations / comments", text: $fd.vdot.calculationsComments)
+        }
+    }
+
+    private var ncdotInitialDriveDateBinding: Binding<String> {
+        Binding(
+            get: { fd.ncdot.initialDriveDate.isEmpty ? fd.date : fd.ncdot.initialDriveDate },
+            set: { fd.ncdot.initialDriveDate = $0 }
+        )
+    }
+
+    private var ncdotFinalTipBinding: Binding<String> {
+        Binding(
+            get: { fd.finalElevSteelTip.isEmpty ? fd.finalElevConcreteTip : fd.finalElevSteelTip },
+            set: {
+                if fd.pileMaterial == "Concrete" {
+                    fd.finalElevConcreteTip = $0
+                } else {
+                    fd.finalElevSteelTip = $0
+                }
+            }
+        )
+    }
+
+    private var structureBinding: Binding<String> { readOnlyPileBinding(pile.structure) }
+    private var bridgeBentBinding: Binding<String> { readOnlyPileBinding(pile.bridgeBent) }
+    private var pileNumberBinding: Binding<String> { readOnlyPileBinding(pile.pileNumber) }
+    private var pileLengthBinding: Binding<String> { readOnlyPileBinding(pile.pileLengthFt) }
+    private var pileTypeBinding: Binding<String> { readOnlyPileBinding(pile.pileType) }
+    private var contractorBinding: Binding<String> { readOnlyPileBinding(pile.contractor) }
+    private var hammerMakeModelBinding: Binding<String> { readOnlyPileBinding(hammerTypeText(pile.hammer)) }
+    private var ramWeightBinding: Binding<String> { readOnlyPileBinding(pile.hammer.ramWeightLb) }
+
+    private func readOnlyPileBinding(_ value: String) -> Binding<String> {
+        Binding(get: { value }, set: { _ in })
+    }
+
+    private var fdotMinTipBinding: Binding<String> {
+        Binding(
+            get: { fd.minSteelTipElev.isEmpty ? fd.minConcreteTipElev : fd.minSteelTipElev },
+            set: {
+                if fd.pileMaterial == "Concrete" {
+                    fd.minConcreteTipElev = $0
+                } else {
+                    fd.minSteelTipElev = $0
+                }
+            }
+        )
+    }
+
+    private func multilineField(title: String, text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            FieldLabel(title)
+            TextEditor(text: text)
+                .frame(height: 90)
+                .font(.system(size: 16))
+                .foregroundStyle(Theme.text)
+                .tint(Theme.accent)
+                .scrollContentBackground(.hidden)
+                .padding(8)
+                .background(Theme.surfaceRaised)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.line))
+        }
+        .padding(.bottom, 14)
     }
 }

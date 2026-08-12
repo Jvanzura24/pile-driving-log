@@ -24,7 +24,7 @@ struct SummaryView: View {
                     .font(.system(size: 16))
                     .foregroundStyle(Theme.textDim)
             } right: {
-                Button("700.15", action: onEditFormData)
+                Button(pile.dotAgency.formTitle, action: onEditFormData)
                     .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(Theme.accent)
             }
@@ -208,12 +208,14 @@ struct SummaryView: View {
                 SmallActionButton(title: copied ? "Copied ✓" : "Copy CSV") { copyCsv() }
             }
 
-            exportLabel("SCDOT Form 700.15").padding(.top, 8)
+            exportLabel("\(pile.dotAgency.shortName) \(pile.dotAgency.formTitle)").padding(.top, 8)
             HStack(spacing: 8) {
                 SmallActionButton(title: "Share / Save PDF…", accent: true) { sharePdf() }
-                SmallActionButton(title: "Share / Save Excel…", accent: true) { shareXlsx() }
+                if pile.dotAgency == .scdot || pile.dotAgency == .fdot {
+                    SmallActionButton(title: "Share / Save Excel…", accent: true) { shareXlsx() }
+                }
             }
-            Text("Both generate Form 700.15's fields and blow log — PDF for printing, Excel (.xlsx) with the form on one sheet and the blow log on another. Blank fields export empty; fill in 700.15 Details first for a complete form.")
+            Text(exportHelpText)
                 .font(.system(size: 11.5))
                 .foregroundStyle(Theme.textFaint)
         }
@@ -226,6 +228,23 @@ struct SummaryView: View {
             .font(.system(size: 11, weight: .bold))
             .kerning(0.5)
             .foregroundStyle(Theme.textFaint)
+    }
+
+    private var exportHelpText: String {
+        switch pile.dotAgency {
+        case .scdot:
+            return "Both generate Form 700.15's fields and blow log — PDF for printing, Excel (.xlsx) with the form on one sheet and the blow log on another. Blank fields export empty; fill in 700.15 Details first for a complete form."
+        case .gdot:
+            return "Generates a GDOT pile driving record PDF from the project fields and blow log. Blank fields export empty; fill in Pile Driving Record Details first for a complete form."
+        case .tdot:
+            return "Generates a TDOT pile driving record PDF using the GDOT-style layout with Tennessee DOT labeling. Blank fields export empty; fill in Pile Driving Record Details first for a complete form."
+        case .fdot:
+            return "Generates FDOT Form 700-010-60 from the official Excel workbook template. The PDF button remains available for quick printing, but Excel is the corrected FDOT form export."
+        case .ncdot:
+            return "Generates the NCDOT Pile Driving Data Form PDF from the North Carolina-specific details and blow log. Blank fields export empty; fill in Pile Driving Data Form Details first for a complete form."
+        case .vdot:
+            return "Generates the VDOT Form C-1 Pile Driving Record PDF from the Virginia-specific details and blow log. Blank fields export empty; fill in Form C-1 Details first for a complete form."
+        }
     }
 
     private var csvPreview: some View {
@@ -272,16 +291,39 @@ struct SummaryView: View {
     }
 
     private func sharePdf() {
-        // Fill the official fillable SCDOT form; fall back to the drawn
-        // replica if the bundled blank is unavailable.
-        let data = FormPDFExporter.buildFormPDF(pile) ?? PDFExporter.buildFormPDF(pile)
-        guard let url = writeTempExport(data: data, filename: "\(exportBaseName(pile)).pdf") else { return }
+        let data: Data
+        switch pile.dotAgency {
+        case .scdot:
+            // Fill the official fillable SCDOT form; fall back to the drawn
+            // replica if the bundled blank is unavailable.
+            data = FormPDFExporter.buildFormPDF(pile) ?? PDFExporter.buildFormPDF(pile)
+        case .gdot:
+            data = GDOTPDFExporter.buildPileDrivingRecordPDF(pile)
+        case .tdot:
+            data = TDOTPDFExporter.buildPileDrivingRecordPDF(pile)
+        case .fdot:
+            data = FDOTPDFExporter.buildPileDrivingLogPDF(pile)
+        case .ncdot:
+            data = NCDOTPDFExporter.buildPileDrivingDataFormPDF(pile)
+        case .vdot:
+            data = VDOTPDFExporter.buildPileDrivingRecordPDF(pile)
+        }
+        guard let url = writeTempExport(data: data, filename: "\(exportBaseName(pile))-\(pile.dotAgency.shortName.lowercased()).pdf") else { return }
         shareItem = ShareItem(url: url)
     }
 
     private func shareXlsx() {
-        let data = XlsxExporter.buildFormXlsx(pile)
-        guard let url = writeTempExport(data: data, filename: "\(exportBaseName(pile)).xlsx") else { return }
+        let data: Data
+        switch pile.dotAgency {
+        case .scdot:
+            data = XlsxExporter.buildFormXlsx(pile)
+        case .fdot:
+            guard let fdotData = FDOTXlsxExporter.buildFormXlsx(pile) else { return }
+            data = fdotData
+        case .gdot, .tdot, .ncdot, .vdot:
+            return
+        }
+        guard let url = writeTempExport(data: data, filename: "\(exportBaseName(pile))-\(pile.dotAgency.shortName.lowercased()).xlsx") else { return }
         shareItem = ShareItem(url: url)
     }
 }

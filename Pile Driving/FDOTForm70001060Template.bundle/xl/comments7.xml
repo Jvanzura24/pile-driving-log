@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<comments xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="xr" xmlns:xr="http://schemas.microsoft.com/office/spreadsheetml/2014/revision"><authors><author>Robert Anthony Hipworth</author></authors><commentList><comment ref="O13" authorId="0" shapeId="0" xr:uid="{00000000-0006-0000-0500-000001000000}"><text><r><rPr><sz val="9"/><color indexed="81"/><rFont val="Tahoma"/><family val="2"/></rPr><t xml:space="preserve">
+Note:
+*Calculated LP values (for min tip, c/o-1 and c/o) for each REF EL utilized during the pile drive.
+No input req'd in these 15 LP blocks (the values are sheet calculated).
+
+These are the corresponding 3 unique LP values for each REF EL input.  For example, the pile tip may reach Min Tip using the initial REF 1, while the pile head may reach c/o (cutoff) while using another REF, for example REF 2, etc.
+Typically, only 1 or 2 References (REFs) would be used during the driving of a single pile.         
+</t></r></text></comment><comment ref="EF32" authorId="0" shapeId="0" xr:uid="{00000000-0006-0000-0500-000002000000}"><text><r><rPr><sz val="9"/><color indexed="81"/><rFont val="Tahoma"/><family val="2"/></rPr><t xml:space="preserve">
+LP/Depth start adjustment at a REF change to REF no.'s "2", "3", "4" or "5", is determined as follows:
+
+For example, for a change to REF 2 (from the previous REF, REF 1):
+LP/Depth start adjustment = REF 1 EL - REF 2 EL
+
+LP/Depth start @ REF 2 (on table row where "2" is applied) =
+LP/Depth end of the previous ft increment) - LP/Depth start adj
+= LP/Depth end (previous ft) - (REF 1 EL - REF 2 EL)
+
+Note:
+If the REF 2 EL is lower, the LP/Depth start at REF 2 is reduced
+If the REF 2 EL is raised, the LP/Depth start at REF 2 is increased.
+
+When a REF EL is changed and the corresponding REF No. is applied in the "-" column of the Depth start-to-end table, the calculated LP/Depth start adjustment here is then used to determine and apply the adjusted LP/Depth start to the Depth table.  To highlight the calculated value, it will display in black/bold font.</t></r></text></comment></commentList></comments>
