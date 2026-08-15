@@ -1,10 +1,36 @@
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
 import SafariServices
+#endif
+
+#if canImport(UIKit)
+typealias AppKeyboardType = UIKeyboardType
+#else
+enum AppKeyboardType {
+    case `default`
+    case decimalPad
+    case numberPad
+    case numbersAndPunctuation
+}
+#endif
+
+extension View {
+    @ViewBuilder
+    func appKeyboardType(_ keyboard: AppKeyboardType) -> some View {
+        #if canImport(UIKit)
+        self.keyboardType(keyboard)
+        #else
+        self
+        #endif
+    }
+}
 
 extension Color {
-    init(hex: UInt32) {
-        self.init(
+    /// Skip's Kotlin transpiler can't merge an `init` extension onto a type from another
+    /// module, so this is a static factory instead of `init(hex:)`.
+    static func hex(_ hex: UInt32) -> Color {
+        Color(
             .sRGB,
             red: Double((hex >> 16) & 0xFF) / 255,
             green: Double((hex >> 8) & 0xFF) / 255,
@@ -15,21 +41,21 @@ extension Color {
 }
 
 enum Theme {
-    static let bg = Color(hex: 0x12161A)
-    static let surface = Color(hex: 0x1B2127)
-    static let surfaceRaised = Color(hex: 0x232A31)
-    static let line = Color(hex: 0x323B44)
-    static let text = Color(hex: 0xEDEFF1)
-    static let textDim = Color(hex: 0x8A94A0)
-    static let textFaint = Color(hex: 0x5C6670)
-    static let accent = Color(hex: 0xFF7A1A)
-    static let accentDim = Color(hex: 0x7A4322)
-    static let accentText = Color(hex: 0x1A0F06)
-    static let good = Color(hex: 0x3DDC97)
-    static let warn = Color(hex: 0xFFC24B)
-    static let alertRed = Color(hex: 0xFF3B30)
-    static let alertDark = Color(hex: 0xB91C1C)
-    static let alertDarker = Color(hex: 0x4A0A0A)
+    static let bg = Color.hex(0x12161A)
+    static let surface = Color.hex(0x1B2127)
+    static let surfaceRaised = Color.hex(0x232A31)
+    static let line = Color.hex(0x323B44)
+    static let text = Color.hex(0xEDEFF1)
+    static let textDim = Color.hex(0x8A94A0)
+    static let textFaint = Color.hex(0x5C6670)
+    static let accent = Color.hex(0xFF7A1A)
+    static let accentDim = Color.hex(0x7A4322)
+    static let accentText = Color.hex(0x1A0F06)
+    static let good = Color.hex(0x3DDC97)
+    static let warn = Color.hex(0xFFC24B)
+    static let alertRed = Color.hex(0xFF3B30)
+    static let alertDark = Color.hex(0xB91C1C)
+    static let alertDarker = Color.hex(0x4A0A0A)
 }
 
 // MARK: - Shared form components
@@ -40,7 +66,7 @@ struct SectionTitle: View {
     var body: some View {
         Text(text.uppercased())
             .font(.system(size: 13, weight: .heavy))
-            .kerning(0.5)
+            .platformKerning(0.5)
             .foregroundStyle(Theme.accent)
             .padding(.top, 22)
             .padding(.bottom, 12)
@@ -53,7 +79,7 @@ struct FieldLabel: View {
     var body: some View {
         Text(text.uppercased())
             .font(.system(size: 12, weight: .semibold))
-            .kerning(0.5)
+            .platformKerning(0.5)
             .foregroundStyle(Theme.textDim)
     }
 }
@@ -73,12 +99,12 @@ struct InputBox: ViewModifier {
 struct ThemedTextField: View {
     var placeholder = ""
     @Binding var text: String
-    var keyboard: UIKeyboardType = .default
+    var keyboard: AppKeyboardType = .default
     var disabled = false
 
     var body: some View {
         TextField(placeholder, text: $text)
-            .keyboardType(keyboard)
+            .appKeyboardType(keyboard)
             .font(.system(size: 16))
             .foregroundStyle(Theme.text)
             .tint(Theme.accent)
@@ -93,7 +119,7 @@ struct ThemedNumberField: View {
 
     var body: some View {
         TextField("", value: $value, format: .number)
-            .keyboardType(.decimalPad)
+            .appKeyboardType(.decimalPad)
             .font(.system(size: 16))
             .foregroundStyle(Theme.text)
             .tint(Theme.accent)
@@ -123,7 +149,7 @@ struct ThemedPicker: View {
     var placeholder = "—"
     var disabled = false
 
-    private var displayLabel: String {
+    var displayLabel: String {
         if let i = options.firstIndex(of: selection), let labels { return labels[i] }
         return selection.isEmpty ? placeholder : selection
     }
@@ -142,7 +168,10 @@ struct ThemedPicker: View {
                     .foregroundStyle(selection.isEmpty ? Theme.textDim : Theme.text)
                     .lineLimit(1)
                 Spacer()
-                Image(systemName: "chevron.up.chevron.down")
+                // "chevron.up.chevron.down" isn't in Skip's SF Symbol -> Material icon
+                // table and fell back to a warning-triangle icon on Android; "chevron.down"
+                // alone is mapped and is the conventional single-glyph dropdown indicator.
+                Image(systemName: "chevron.down")
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.textDim)
             }
@@ -161,7 +190,7 @@ struct NAField: View {
     /// Signed values (e.g. elevations below datum) need a keyboard with a minus key.
     var signed = false
 
-    private var keyboard: UIKeyboardType {
+    var keyboard: AppKeyboardType {
         if signed { return .numbersAndPunctuation }
         return numeric ? .decimalPad : .default
     }
@@ -246,12 +275,19 @@ struct ReadoutCard: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label.uppercased())
                 .font(.system(size: 10, weight: .bold))
-                .kerning(0.5)
+                .platformKerning(0.5)
                 .foregroundStyle(Theme.textFaint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
             Text(value)
                 .font(.system(size: 16, weight: .bold, design: .monospaced))
                 .foregroundStyle(Theme.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
         }
+        // Skip's HStack flexible-width negotiation on Android doesn't always split three
+        // equal-width siblings evenly the way SwiftUI does on iOS; without a line limit a
+        // narrowed card wraps its label/value one character per line instead of clipping.
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 8)
         .padding(.horizontal, 10)
@@ -292,6 +328,7 @@ struct ShareItem: Identifiable {
     let url: URL
 }
 
+#if canImport(UIKit)
 struct ShareSheet: UIViewControllerRepresentable {
     let items: [Any]
     func makeUIViewController(context: Context) -> UIActivityViewController {
@@ -307,3 +344,50 @@ struct SafariView: UIViewControllerRepresentable {
     }
     func updateUIViewController(_ uiViewController: SFSafariViewController, context: Context) {}
 }
+#else
+struct ShareSheet: View {
+    let items: [Any]
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text("Export Saved")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(Theme.text)
+            ForEach(urls, id: \.self) { url in
+                Text(url.lastPathComponent)
+                    .font(.system(size: 13, design: .monospaced))
+                    .foregroundStyle(Theme.textDim)
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .padding(24)
+        .background(Theme.bg)
+    }
+
+    var urls: [URL] {
+        items.compactMap { $0 as? URL }
+    }
+}
+
+struct SafariView: View {
+    let url: URL
+    @Environment(\.openURL) var openURL
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text("Open Reference")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundStyle(Theme.text)
+            Text(url.absoluteString)
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.textDim)
+                .multilineTextAlignment(.center)
+            PrimaryButton(title: "Open Link") {
+                openURL(url)
+            }
+        }
+        .padding(24)
+        .background(Theme.bg)
+    }
+}
+#endif

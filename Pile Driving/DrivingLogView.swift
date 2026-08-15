@@ -8,77 +8,86 @@ struct DrivingLogView: View {
     let onFinish: () -> Void
     let onBack: () -> Void
 
-    @State private var flash = false
-    @State private var pulse = false
-    @State private var showSessions = false
-    @State private var dragStart: Date?
+    @State var flash = false
+    @State var pulse = false
+    @State var showSessions = false
+    @State var dragStart: Date?
+    @State var sessionNow = Date()
 
     // MARK: - Derived values
 
-    private var blows: [Blow] { pile.current.blows }
+    var blows: [Blow] { pile.current.blows }
 
-    private var activeSession: DriveSession? {
+    var activeSession: DriveSession? {
         if let last = pile.driveSessions.last, last.end == nil { return last }
         return nil
     }
 
-    private var lastStrokeAndBpm: (strokeFt: Double?, bpm: Double?) {
+    var lastStrokeAndBpm: (strokeFt: Double?, bpm: Double?) {
         guard blows.count >= 2 else { return (nil, nil) }
         let interval = (blows[blows.count - 1].t - blows[blows.count - 2].t) / 1000
         let r = Calc.computeStroke(hammer: pile.hammer, intervalSec: interval)
         return (r.strokeFt, r.bpm)
     }
 
-    private var avgStrokeCur: Double? {
+    var avgStrokeCur: Double? {
         Calc.avgStroke(hammer: pile.hammer, blows: blows)
     }
 
-    private var hasTemplateElev: Bool {
+    var hasTemplateElev: Bool {
         !pile.formData.templateElevNA && Double(pile.formData.templateElev) != nil
     }
 
-    private var currentElevation: Double? {
+    var currentElevation: Double? {
         guard hasTemplateElev, let t = Double(pile.formData.templateElev) else { return nil }
         return t - pile.current.footMark
     }
 
-    private var matchedCriteriaRow: (blows: Double, strokeFt: Double)? {
+    var matchedCriteriaRow: (blows: Double, strokeFt: Double)? {
         guard pile.criteria.type == .blowsPerFoot else { return nil }
         return Calc.matchCriteriaRow(table: pile.criteria.blowsPerFootTable, avgStroke: avgStrokeCur)
     }
 
-    private var scaledCriteriaBlows: Double? {
+    var scaledCriteriaBlows: Double? {
         Calc.scaleBlowsToIncrement(matchedCriteriaRow?.blows, depthIncrement: pile.depthIncrement)
     }
 
-    private var targetElev: Double? {
+    var targetElev: Double? {
         guard pile.criteria.type == .tipElevation else { return nil }
         return Double(pile.criteria.tipElevationFt)
     }
 
-    private var scaledRefusalBlows: Double? {
+    var scaledRefusalBlows: Double? {
         Calc.scaleBlowsToIncrement(Double(pile.criteria.practicalRefusalBlowsPerFoot), depthIncrement: pile.depthIncrement)
     }
 
-    private var refusalMet: Bool {
+    var refusalMet: Bool {
         if let r = scaledRefusalBlows { return Double(blows.count) >= r }
         return false
     }
 
-    private var criteriaMet: Bool {
+    var criteriaMet: Bool {
         guard !refusalMet else { return false }
         if let c = scaledCriteriaBlows, Double(blows.count) >= c { return true }
         if let t = targetElev, let e = currentElevation, e <= t { return true }
         return false
     }
 
-    private var alertActive: Bool { refusalMet || criteriaMet }
+    var alertActive: Bool { refusalMet || criteriaMet }
 
-    private var maxBlowsSeen: Int {
+    var maxBlowsSeen: Int {
         max(4, pile.feet.map { $0.blows.count }.max() ?? 0, blows.count)
     }
 
-    private var incLabel: String { incrementLabel(pile.depthIncrement) }
+    var incLabel: String { incrementLabel(pile.depthIncrement) }
+
+    var compactAndroid: Bool {
+        #if os(Android)
+        return true
+        #else
+        return false
+        #endif
+    }
 
     // MARK: - Body
 
@@ -102,7 +111,9 @@ struct DrivingLogView: View {
                     tapZone
                     HStack(spacing: 8) {
                         SmallActionButton(title: "Undo blow", disabled: blows.isEmpty) { undoBlow() }
+                            .frame(maxWidth: .infinity)
                         SmallActionButton(title: "Next foot ▸", accent: true, disabled: blows.isEmpty) { nextFoot() }
+                            .frame(maxWidth: .infinity)
                     }
                     .padding(.horizontal, 16)
                     .padding(.bottom, 10)
@@ -116,7 +127,7 @@ struct DrivingLogView: View {
         .onAppear { startPulse() }
     }
 
-    private var header: some View {
+    var header: some View {
         HStack {
             Button("‹ Piles", action: onBack)
                 .font(.system(size: 15))
@@ -138,56 +149,60 @@ struct DrivingLogView: View {
                 .frame(minWidth: 54, alignment: .trailing)
         }
         .padding(.horizontal, 16)
-        .padding(.top, 14)
-        .padding(.bottom, 12)
+        .padding(.top, compactAndroid ? 8 : 14)
+        .padding(.bottom, compactAndroid ? 7 : 12)
         .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
     }
 
-    private var detailsBar: some View {
+    var detailsBar: some View {
         Button("\(pile.dotAgency.formTitle) Details", action: onEditFormData)
             .font(.system(size: 12.5, weight: .bold))
             .foregroundStyle(Theme.accent)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 6)
+            .padding(.vertical, compactAndroid ? 4 : 6)
             .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
     }
 
-    private var sessionBar: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { _ in
-            HStack(spacing: 10) {
-                HStack(spacing: 8) {
-                    Circle()
-                        .fill(activeSession != nil ? Theme.alertRed : Theme.textFaint)
-                        .frame(width: 8, height: 8)
-                        .opacity(activeSession != nil && pulse ? 0.35 : 1)
-                    Text(sessionStatusText)
-                        .font(.system(size: 12.5, design: .monospaced))
-                        .foregroundStyle(activeSession != nil ? Theme.text : Theme.textFaint)
-                }
-                Spacer()
-                Button {
-                    toggleDriveSession()
-                } label: {
-                    Text(activeSession != nil ? "STOP" : "START")
-                        .font(.system(size: 13, weight: .heavy))
-                        .kerning(0.5)
-                        .foregroundStyle(.white)
-                        .padding(.vertical, 8)
-                        .padding(.horizontal, 16)
-                        .background(activeSession != nil ? Theme.alertDark : Theme.good)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                }
-                .buttonStyle(.plain)
+    var sessionBar: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(activeSession != nil ? Theme.alertRed : Theme.textFaint)
+                    .frame(width: 8, height: 8)
+                    .opacity(activeSession != nil && pulse ? 0.35 : 1)
+                Text(sessionStatusText(at: sessionNow))
+                    .font(.system(size: 12.5, design: .monospaced))
+                    .foregroundStyle(activeSession != nil ? Theme.text : Theme.textFaint)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
+            Spacer()
+            Button {
+                toggleDriveSession()
+            } label: {
+                Text(activeSession != nil ? "STOP" : "START")
+                    .font(.system(size: 13, weight: .heavy))
+                    .platformKerning(0.5)
+                    .foregroundStyle(.white)
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 16)
+                    .background(activeSession != nil ? Theme.alertDark : Theme.good)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, compactAndroid ? 6 : 10)
+        .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
+        .task {
+            while !Task.isCancelled {
+                sessionNow = Date()
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+            }
         }
     }
 
-    private var sessionStatusText: String {
+    func sessionStatusText(at now: Date) -> String {
         if let active = activeSession {
-            return "Driving · \(fmtDuration(nowMs() - active.start))"
+            return "Driving · \(fmtDuration(now.timeIntervalSince1970 * 1000 - active.start))"
         }
         if !pile.driveSessions.isEmpty {
             let n = pile.driveSessions.count
@@ -196,7 +211,7 @@ struct DrivingLogView: View {
         return "Not started"
     }
 
-    private var sessionList: some View {
+    var sessionList: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
                 withAnimation(.easeInOut(duration: 0.15)) { showSessions.toggle() }
@@ -206,7 +221,7 @@ struct DrivingLogView: View {
                     .foregroundStyle(Theme.textFaint)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, compactAndroid ? 4 : 6)
             }
             .buttonStyle(.plain)
 
@@ -240,18 +255,18 @@ struct DrivingLogView: View {
         .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
     }
 
-    private var alertBanner: some View {
+    var alertBanner: some View {
         Text(alertText)
             .font(.system(size: 14, weight: .heavy))
-            .kerning(0.5)
+            .platformKerning(0.5)
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
+            .padding(.vertical, compactAndroid ? 6 : 10)
             .padding(.horizontal, 16)
             .background(pulse ? Theme.alertDarker : Theme.alertDark)
     }
 
-    private var alertText: String {
+    var alertText: String {
         if refusalMet {
             return "⚠ PRACTICAL REFUSAL — \(fmtBlowsThreshold(scaledRefusalBlows)) blows in \(incLabel)"
         }
@@ -261,7 +276,7 @@ struct DrivingLogView: View {
         return "⚠ DRIVING CRITERIA — \(fmtBlowsThreshold(scaledCriteriaBlows)) blows in \(incLabel)"
     }
 
-    @ViewBuilder private var criteriaHint: some View {
+    @ViewBuilder var criteriaHint: some View {
         let showsCriteria = pile.criteria.type == .blowsPerFoot || pile.criteria.type == .tipElevation
         if showsCriteria || scaledRefusalBlows != nil {
             VStack(spacing: 2) {
@@ -283,48 +298,56 @@ struct DrivingLogView: View {
             .foregroundStyle(Theme.textFaint)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 5)
+            .padding(.vertical, compactAndroid ? 3 : 5)
             .padding(.horizontal, 16)
         }
     }
 
     // MARK: - Readout
 
-    private var readout: some View {
+    var readout: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("FOOT MARK")
                         .font(.system(size: 11, weight: .bold))
-                        .kerning(1)
+                        .platformKerning(1)
                         .foregroundStyle(Theme.textFaint)
                     Text(fmt1(pile.current.footMark))
-                        .font(.system(size: 34, weight: .bold, design: .monospaced))
+                        .font(.system(size: compactAndroid ? 28 : 34, weight: .bold, design: .monospaced))
                         .foregroundStyle(Theme.accent)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 0) {
                     Text("BLOWS")
                         .font(.system(size: 11, weight: .bold))
-                        .kerning(1)
+                        .platformKerning(1)
                         .foregroundStyle(Theme.textFaint)
                     Text("\(blows.count)")
-                        .font(.system(size: 34, weight: .bold, design: .monospaced))
+                        .font(.system(size: compactAndroid ? 28 : 34, weight: .bold, design: .monospaced))
                         .foregroundStyle(Theme.text)
                 }
             }
 
+            // The `.frame(maxWidth: .infinity)` that makes these three cards split the row
+            // evenly has to be applied here, at the HStack call site — Skip's HStack only
+            // detects a child as flexible-width by inspecting modifiers on the direct child
+            // itself, not ones buried inside ReadoutCard's own body. Without it, each card
+            // fills the whole row width and pushes the next ones off-screen on Android.
             HStack(spacing: 10) {
                 ReadoutCard(label: "Last stroke", value: lastStrokeAndBpm.strokeFt.map { "\(fmt1($0)) ft" } ?? "—")
+                    .frame(maxWidth: .infinity)
                 ReadoutCard(label: "Blow rate", value: lastStrokeAndBpm.bpm.map { "\(fmt0($0)) bpm" } ?? "—")
+                    .frame(maxWidth: .infinity)
                 ReadoutCard(label: "Avg stroke", value: avgStrokeCur != nil ? "\(fmtStroke(avgStrokeCur)) ft" : "—")
+                    .frame(maxWidth: .infinity)
             }
-            .padding(.top, 14)
+            .padding(.top, compactAndroid ? 8 : 14)
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("DEPTH INCREMENT")
                     .font(.system(size: 10, weight: .bold))
-                    .kerning(0.5)
+                    .platformKerning(0.5)
                     .foregroundStyle(Theme.textFaint)
                 HStack(spacing: 8) {
                     ForEach(incrementPresets, id: \.label) { opt in
@@ -337,7 +360,7 @@ struct DrivingLogView: View {
                                 .font(.system(size: 13, weight: .bold))
                                 .foregroundStyle(active ? Theme.accent : Theme.textDim)
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 8)
+                                .padding(.vertical, compactAndroid ? 5 : 8)
                                 .background(active ? Theme.accent.opacity(0.12) : Theme.surface)
                                 .clipShape(RoundedRectangle(cornerRadius: 10))
                                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(active ? Theme.accent : Theme.line))
@@ -346,36 +369,51 @@ struct DrivingLogView: View {
                     }
                 }
             }
-            .padding(.top, 12)
+            .padding(.top, compactAndroid ? 7 : 12)
 
             HStack(alignment: .bottom, spacing: 10) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("TEMPLATE ELEV (FT)")
                         .font(.system(size: 10, weight: .bold))
-                        .kerning(0.5)
+                        .platformKerning(0.5)
                         .foregroundStyle(Theme.textFaint)
-                    TextField("e.g. 42.50", text: templateElevBinding)
-                        .keyboardType(.numbersAndPunctuation)
-                        .font(.system(size: 15))
-                        .foregroundStyle(Theme.text)
-                        .tint(Theme.accent)
-                        .padding(.vertical, 9)
-                        .padding(.horizontal, 10)
-                        .background(Theme.surfaceRaised)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.line))
+                    if compactAndroid {
+                        // Android's native text field enforces a tall minimum that
+                        // steals most of the live gesture surface. Keep the value
+                        // visible here; it remains editable from Form Details.
+                        Text(pile.formData.templateElevNA ? "—" : pile.formData.templateElev)
+                            .font(.system(size: 15))
+                            .foregroundStyle(Theme.text)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 7)
+                            .padding(.horizontal, 10)
+                            .background(Theme.surfaceRaised)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.line))
+                    } else {
+                        TextField("e.g. 42.50", text: templateElevBinding)
+                            .appKeyboardType(.numbersAndPunctuation)
+                            .font(.system(size: 15))
+                            .foregroundStyle(Theme.text)
+                            .tint(Theme.accent)
+                            .padding(.vertical, 9)
+                            .padding(.horizontal, 10)
+                            .background(Theme.surfaceRaised)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.line))
+                    }
                 }
                 if hasTemplateElev {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("TIP ELEVATION")
                             .font(.system(size: 10, weight: .bold))
-                            .kerning(0.5)
+                            .platformKerning(0.5)
                             .foregroundStyle(Theme.textFaint)
                         Text("\(fmt3(currentElevation)) ft")
                             .font(.system(size: 17, weight: .bold, design: .monospaced))
                             .foregroundStyle(Theme.good)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.vertical, 9)
+                            .padding(.vertical, compactAndroid ? 7 : 9)
                             .padding(.horizontal, 10)
                             .background(Theme.surface)
                             .clipShape(RoundedRectangle(cornerRadius: 10))
@@ -383,14 +421,14 @@ struct DrivingLogView: View {
                     }
                 }
             }
-            .padding(.top, 12)
+            .padding(.top, compactAndroid ? 7 : 12)
         }
         .padding(.horizontal, 16)
-        .padding(.top, 18)
-        .padding(.bottom, 8)
+        .padding(.top, compactAndroid ? 8 : 18)
+        .padding(.bottom, compactAndroid ? 4 : 8)
     }
 
-    private var templateElevBinding: Binding<String> {
+    var templateElevBinding: Binding<String> {
         Binding(
             get: { pile.formData.templateElevNA ? "" : pile.formData.templateElev },
             set: {
@@ -403,18 +441,38 @@ struct DrivingLogView: View {
 
     // MARK: - Tap zone
 
-    private var tapZone: some View {
+    var tapZoneMinimumHeight: CGFloat {
+        #if os(Android)
+        // About one quarter of the Pixel 2's usable height, matching the share
+        // occupied by the live surface on iOS without crowding out its actions.
+        return 180
+        #else
+        return 140
+        #endif
+    }
+
+    var tapZone: some View {
         VStack(spacing: 6) {
             Text(alertActive ? (refusalMet ? "PRACTICAL REFUSAL" : "CRITERIA REACHED") : "TAP FOR BLOW")
                 .font(.system(size: 15, weight: .heavy))
-                .kerning(1)
+                .platformKerning(1)
                 .foregroundStyle(Theme.text)
             Text("swipe ↑ next foot · swipe ↓ undo foot")
                 .font(.system(size: 12.5))
                 .foregroundStyle(Theme.textFaint)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .frame(minHeight: 140)
+        // A single frame is important here. Skip/Compose can compress a
+        // max-height frame wrapped by a separate min-height frame down to its
+        // label height. Reporting both constraints together preserves the
+        // intended iOS-sized gesture surface on Android.
+        .frame(
+            minWidth: 0,
+            idealWidth: nil,
+            maxWidth: .infinity,
+            minHeight: tapZoneMinimumHeight,
+            idealHeight: tapZoneMinimumHeight,
+            maxHeight: .infinity
+        )
         .background(flash ? Theme.accent : Theme.surfaceRaised)
         .clipShape(RoundedRectangle(cornerRadius: 18))
         .overlay(
@@ -422,7 +480,7 @@ struct DrivingLogView: View {
                 .stroke(alertActive ? Theme.alertRed.opacity(pulse ? 0.35 : 1) : Theme.line,
                         lineWidth: alertActive ? 2 : 1)
         )
-        .contentShape(RoundedRectangle(cornerRadius: 18))
+        .platformContentShape(RoundedRectangle(cornerRadius: 18))
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .gesture(
@@ -444,7 +502,7 @@ struct DrivingLogView: View {
         )
     }
 
-    private var footer: some View {
+    var footer: some View {
         HStack {
             Text("\(pile.feet.count) ft recorded")
                 .font(.system(size: 12))
@@ -465,16 +523,16 @@ struct DrivingLogView: View {
 
     // MARK: - Actions
 
-    private func save() { onPersist(pile) }
+    func save() { onPersist(pile) }
 
-    private func startPulse() {
+    func startPulse() {
         pulse = false
         withAnimation(.easeInOut(duration: 0.425).repeatForever(autoreverses: true)) {
             pulse = true
         }
     }
 
-    private func registerBlow() {
+    func registerBlow() {
         startDriveSessionIfNeeded()
         if pile.current.startTime == nil { pile.current.startTime = nowMs() }
         pile.current.blows.append(Blow(t: nowMs()))
@@ -485,14 +543,14 @@ struct DrivingLogView: View {
         }
     }
 
-    private func undoBlow() {
+    func undoBlow() {
         guard !pile.current.blows.isEmpty else { return }
         pile.current.blows.removeLast()
         if pile.current.blows.isEmpty { pile.current.startTime = nil }
         save()
     }
 
-    private func nextFoot() {
+    func nextFoot() {
         guard !pile.current.blows.isEmpty else { return }
         pile.feet.append(FootRecord(
             footMark: pile.current.footMark,
@@ -506,7 +564,7 @@ struct DrivingLogView: View {
         save()
     }
 
-    private func undoFoot() {
+    func undoFoot() {
         guard let last = pile.feet.popLast() else { return }
         pile.current = CurrentFoot(footMark: last.footMark, blows: last.blows, startTime: last.startTime)
         save()
@@ -514,7 +572,7 @@ struct DrivingLogView: View {
 
     /// Finishing the pile also stops a still-running drive session so the
     /// stop time is recorded automatically.
-    private func finishPile() {
+    func finishPile() {
         if let lastIdx = pile.driveSessions.indices.last, pile.driveSessions[lastIdx].end == nil {
             let now = nowMs()
             pile.driveSessions[lastIdx].end = now
@@ -526,7 +584,7 @@ struct DrivingLogView: View {
 
     /// Auto-start the drive timer on the first blow if it isn't already
     /// running, mirroring the manual Start button (also resumes after a pause).
-    private func startDriveSessionIfNeeded() {
+    func startDriveSessionIfNeeded() {
         guard activeSession == nil else { return }
         let now = nowMs()
         pile.driveSessions.append(DriveSession(start: now, end: nil))
@@ -535,7 +593,7 @@ struct DrivingLogView: View {
         }
     }
 
-    private func toggleDriveSession() {
+    func toggleDriveSession() {
         let now = nowMs()
         if let lastIdx = pile.driveSessions.indices.last, pile.driveSessions[lastIdx].end == nil {
             pile.driveSessions[lastIdx].end = now
@@ -560,7 +618,7 @@ struct DepthGauge: View {
     let currentBlowCount: Int
     let maxBlows: Int
 
-    private func shade(_ count: Int) -> Color {
+    func shade(_ count: Int) -> Color {
         let t = min(1.0, Double(count) / Double(max(1, maxBlows)))
         // interpolate from surface color to accent
         let r = (0x23 + (0xFF - 0x23) * t) / 255
@@ -597,7 +655,7 @@ struct DepthGauge: View {
         .overlay(alignment: .trailing) { Theme.line.frame(width: 1) }
     }
 
-    private func gaugeRow(footMark: Double, count: Int, live: Bool) -> some View {
+    func gaugeRow(footMark: Double, count: Int, live: Bool) -> some View {
         HStack(spacing: 4) {
             Text(fmt0(footMark))
                 .font(.system(size: 9, design: .monospaced))

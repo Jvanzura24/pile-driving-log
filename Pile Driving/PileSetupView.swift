@@ -1,14 +1,17 @@
 import SwiftUI
 
 struct PileSetupView: View {
-    @State private var form: Pile
+    @State var form: Pile
     let isEdit: Bool
     let onCancel: () -> Void
     let onAgencyChange: (DOTAgency) -> Void
     let onSave: (Pile) -> Void
 
-    @State private var presetMfr = ""
-    @State private var presetModel = ""
+    @State var presetMfr = ""
+    @State var presetModel = ""
+#if os(Android)
+    @State var validationMessage = ""
+#endif
 
     init(
         pile: Pile,
@@ -44,23 +47,50 @@ struct PileSetupView: View {
                 .padding(.top, 16)
                 .padding(.bottom, 40)
             }
-            .scrollDismissesKeyboard(.interactively)
-        }
-        .background(Theme.bg)
-        .safeAreaInset(edge: .bottom) {
-            PrimaryButton(title: isEdit ? "Save Changes" : "Start Driving Log") {
-                onSave(form)
+            .platformScrollDismissesKeyboard()
+
+            VStack(spacing: 8) {
+#if os(Android)
+                if !validationMessage.isEmpty {
+                    Text(validationMessage)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.warn)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+#endif
+                PrimaryButton(title: isEdit ? "Save Changes" : "Start Driving Log") {
+#if os(Android)
+                    if let field = invalidAndroidNumericField {
+                        validationMessage = "\(field) must be a number or left blank."
+                        return
+                    }
+                    validationMessage = ""
+#endif
+                    onSave(form)
+                }
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 14)
             .background(Theme.bg)
             .overlay(alignment: .top) { Theme.line.frame(height: 1) }
         }
+        .background(Theme.bg)
     }
+
+#if os(Android)
+    var invalidAndroidNumericField: String? {
+        let fields: [(String, String)] = [
+            ("Pile length", form.pileLengthFt),
+            ("Template elevation", form.formData.templateElev),
+            ("Tip elevation", form.criteria.tipElevationFt),
+        ]
+        return fields.first { !$0.1.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && Double($0.1.trimmingCharacters(in: .whitespacesAndNewlines)) == nil }?.0
+    }
+#endif
 
     // MARK: - Project
 
-    private var agencySelection: Binding<String> {
+    var agencySelection: Binding<String> {
         Binding(
             get: { form.dotAgency.rawValue },
             set: {
@@ -76,7 +106,7 @@ struct PileSetupView: View {
         )
     }
 
-    private var projectSection: some View {
+    var projectSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("Project")
             LabeledField(label: "DOT / State") {
@@ -134,7 +164,7 @@ struct PileSetupView: View {
 
     // MARK: - Driving criteria
 
-    private var criteriaSection: some View {
+    var criteriaSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("Driving Criteria & Refusal")
             Text("The driving screen flashes red when either of these is reached, so you know to stop.")
@@ -195,7 +225,7 @@ struct PileSetupView: View {
         }
     }
 
-    private func criteriaTypeButton(_ type: CriteriaType, _ label: String) -> some View {
+    func criteriaTypeButton(_ type: CriteriaType, _ label: String) -> some View {
         let active = form.criteria.type == type
         return Button {
             form.criteria.type = type
@@ -215,7 +245,7 @@ struct PileSetupView: View {
 
     // MARK: - Hammer
 
-    private var hammerSection: some View {
+    var hammerSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("Hammer")
 
@@ -277,7 +307,7 @@ struct PileSetupView: View {
         }
     }
 
-    private func applyPreset() {
+    func applyPreset() {
         guard !presetModel.isEmpty,
               let entry = HammerDatabase.byManufacturer[presetMfr]?.first(where: { $0.model == presetModel })
         else { return }
@@ -290,7 +320,7 @@ struct PileSetupView: View {
 
     // MARK: - Stroke calculation
 
-    private var strokeSection: some View {
+    var strokeSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("Stroke calculation")
             HStack(spacing: 8) {
@@ -331,7 +361,7 @@ struct PileSetupView: View {
         }
     }
 
-    private func methodButton(_ method: StrokeMethod, _ label: String) -> some View {
+    func methodButton(_ method: StrokeMethod, _ label: String) -> some View {
         let active = form.hammer.method == method
         return Button {
             form.hammer.method = method
@@ -349,7 +379,7 @@ struct PileSetupView: View {
         .buttonStyle(.plain)
     }
 
-    private func addRowButton(_ label: String, action: @escaping () -> Void) -> some View {
+    func addRowButton(_ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(label)
                 .font(.system(size: 14))

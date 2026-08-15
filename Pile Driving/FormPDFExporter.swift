@@ -1,3 +1,4 @@
+#if canImport(PDFKit) && canImport(UIKit)
 import Foundation
 import PDFKit
 import CoreText
@@ -20,7 +21,7 @@ import UIKit
 
 enum FormPDFExporter {
 
-    private enum Fill {
+    enum Fill {
         case text(String)
         case check
     }
@@ -42,7 +43,7 @@ enum FormPDFExporter {
 
     // MARK: - Page 1: named fields
 
-    private static func page1Fills(_ doc: PDFDocument, _ pile: Pile) -> [(PDFAnnotation, Fill)] {
+    static func page1Fills(_ doc: PDFDocument, _ pile: Pile) -> [(PDFAnnotation, Fill)] {
         guard let page = doc.page(at: 0) else { return [] }
         let fd = pile.formData
         func naValue(_ value: String, _ na: Bool) -> String { na ? "" : value }
@@ -132,7 +133,7 @@ enum FormPDFExporter {
 
     // MARK: - Pages 2-4: blow log matched by column position
 
-    private static func collectBlowLogFills(
+    static func collectBlowLogFills(
         _ doc: PDFDocument, _ pile: Pile, into fills: inout [Int: [(PDFAnnotation, Fill)]]
     ) {
         let fd = pile.formData
@@ -169,9 +170,19 @@ enum FormPDFExporter {
             let blows = texts(420...470)
             let strokes = texts(480...560)
 
+            // Material applies to the entire drive, including unused rows on the
+            // official form: mark every opposite tip-elevation cell as N/A.
+            if concrete {
+                for box in steelNAs { result.append((box, .check)) }
+            }
+            if steel {
+                for box in concreteNAs { result.append((box, .check)) }
+            }
+
             // The unlabeled last column's header is a Pressure/Stroke dropdown;
             // we report the computed average stroke there.
-            if let headerChoice { result.append((headerChoice, .text("Stroke"))) }
+            let logMeasurement = fd.logMeasurement == "Pressure" ? "Pressure" : "Stroke"
+            if let headerChoice { result.append((headerChoice, .text(logMeasurement))) }
 
             for row in 0..<marks.count {
                 guard footIndex < pile.feet.count else { break }
@@ -188,12 +199,8 @@ enum FormPDFExporter {
                 let elev = Calc.footElevation(pile: pile, footMark: foot.footMark)
                 if steel, let elev { result.append((steelElevs[row], .text(fmt1(elev)))) }
                 if concrete, let elev { result.append((concreteElevs[row], .text(fmt1(elev)))) }
-                // A material choice makes the other column N/A for the whole drive.
-                if concrete, row < steelNAs.count { result.append((steelNAs[row], .check)) }
-                if steel, row < concreteNAs.count { result.append((concreteNAs[row], .check)) }
-
                 let stats = Calc.footStats(hammer: pile.hammer, foot: foot)
-                if stats.avgStroke != nil, row < strokes.count {
+                if logMeasurement == "Stroke", stats.avgStroke != nil, row < strokes.count {
                     result.append((strokes[row], .text(fmtStroke(stats.avgStroke))))
                 }
             }
@@ -206,7 +213,7 @@ enum FormPDFExporter {
     /// Re-renders the form with the filled values drawn into the page content
     /// (so they display everywhere and can't be edited), then carries the
     /// untouched widgets over so the remaining blanks stay fillable.
-    private static func flatten(_ doc: PDFDocument, fills: [Int: [(PDFAnnotation, Fill)]]) -> Data? {
+    static func flatten(_ doc: PDFDocument, fills: [Int: [(PDFAnnotation, Fill)]]) -> Data? {
         let out = NSMutableData()
         guard let consumer = CGDataConsumer(data: out as CFMutableData),
               let firstPage = doc.page(at: 0)
@@ -248,7 +255,7 @@ enum FormPDFExporter {
     /// Font for the stamped-in values. Prefers Minion Pro if a licensed copy
     /// is bundled and registered; otherwise uses the iOS system serif
     /// (New York), falling back to Georgia — both close to Minion Pro in feel.
-    private static func serifFont(_ size: CGFloat) -> CTFont {
+    static func serifFont(_ size: CGFloat) -> CTFont {
         let minion = CTFontCreateWithName("Minion Pro" as CFString, size, nil)
         if (CTFontCopyPostScriptName(minion) as String).range(of: "Minion", options: .caseInsensitive) != nil {
             return minion
@@ -263,7 +270,7 @@ enum FormPDFExporter {
         return CTFontCreateWithFontDescriptor(uiFont.fontDescriptor as CTFontDescriptor, size, nil)
     }
 
-    private static func drawText(_ string: String, in bounds: CGRect, multiline: Bool, _ ctx: CGContext) {
+    static func drawText(_ string: String, in bounds: CGRect, multiline: Bool, _ ctx: CGContext) {
         guard !string.isEmpty else { return }
         let inset = bounds.insetBy(dx: 2, dy: 1)
         func attributed(_ size: CGFloat) -> CFAttributedString {
@@ -298,7 +305,7 @@ enum FormPDFExporter {
 
     /// The empty box outline is part of the removed widget's appearance,
     /// so draw both the box and the X.
-    private static func drawCheckedBox(in bounds: CGRect, _ ctx: CGContext) {
+    static func drawCheckedBox(in bounds: CGRect, _ ctx: CGContext) {
         let box = bounds.insetBy(dx: 0.5, dy: 0.5)
         let x = box.insetBy(dx: 1.8, dy: 1.8)
         ctx.saveGState()
@@ -314,3 +321,4 @@ enum FormPDFExporter {
         ctx.restoreGState()
     }
 }
+#endif

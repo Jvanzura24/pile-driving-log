@@ -50,6 +50,6 @@ Pile Driving Log is an independent tool and is not affiliated with or endorsed b
 ## Other App Store Connect fields
 - Support URL: (your support page — lists pile.driver.log@gmail.com)
 - Privacy Policy URL: (hosted copy of PRIVACY.md)
-- Privacy questionnaire: "Data Not Collected"
+- Privacy questionnaire: disclose Google Mobile Ads data practices for Android; do not select "Data Not Collected" for the Android listing
 - Age rating questionnaire: all "No" → 4+
 - Copyright: © 2026 (your name)

@@ -12,7 +12,7 @@ import Foundation
 enum XlsxExporter {
 
     /// Cell style indexes — must match the order of cellXfs in stylesXml.
-    private enum Style {
+    enum Style {
         static let plain = 0
         static let bold = 1
         static let title = 2
@@ -37,7 +37,7 @@ enum XlsxExporter {
 
     // MARK: - Sheet 1: Form 700.15 page-1 fields
 
-    private static func formSheetXml(_ pile: Pile) -> String {
+    static func formSheetXml(_ pile: Pile) -> String {
         let fd = pile.formData
         var sheet = SheetBuilder()
         sheet.columnWidths = [(1, 30), (2, 18), (3, 7), (4, 3), (5, 30), (6, 18), (7, 7)]
@@ -118,7 +118,7 @@ enum XlsxExporter {
 
     // MARK: - Sheet 2: blow log (same columns as the form's pages 2-4)
 
-    private static func blowLogSheetXml(_ pile: Pile) -> String {
+    static func blowLogSheetXml(_ pile: Pile) -> String {
         let fd = pile.formData
         let steelCol = fd.pileMaterial == "Steel"
         let concreteCol = fd.pileMaterial == "Concrete"
@@ -152,17 +152,17 @@ enum XlsxExporter {
         return sheet.xml()
     }
 
-    private static func t(_ col: Int, _ text: String, _ style: Int = Style.plain) -> SheetBuilder.Cell {
+    fileprivate static func t(_ col: Int, _ text: String, _ style: Int = Style.plain) -> SheetBuilder.Cell {
         SheetBuilder.Cell(col: col, value: .text(text), style: style)
     }
 
-    private static func n(_ col: Int, _ value: Double, _ style: Int = Style.plain) -> SheetBuilder.Cell {
+    fileprivate static func n(_ col: Int, _ value: Double, _ style: Int = Style.plain) -> SheetBuilder.Cell {
         SheetBuilder.Cell(col: col, value: .number(value), style: style)
     }
 
     // MARK: - Fixed workbook parts
 
-    private static let contentTypesXml = """
+    static let contentTypesXml = """
         <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
         <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
         <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
@@ -174,14 +174,14 @@ enum XlsxExporter {
         </Types>
         """
 
-    private static let rootRelsXml = """
+    static let rootRelsXml = """
         <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
         <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
         <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
         </Relationships>
         """
 
-    private static let workbookXml = """
+    static let workbookXml = """
         <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
         <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
         <sheets>
@@ -191,7 +191,7 @@ enum XlsxExporter {
         </workbook>
         """
 
-    private static let workbookRelsXml = """
+    static let workbookRelsXml = """
         <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
         <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
         <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
@@ -201,7 +201,7 @@ enum XlsxExporter {
         """
 
     /// cellXfs order defines the Style indexes above.
-    private static let stylesXml = """
+    static let stylesXml = """
         <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
         <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
         <fonts count="3">
@@ -245,9 +245,9 @@ private struct SheetBuilder {
     }
 
     var columnWidths: [(column: Int, width: Double)] = []
-    private var rowsXml = ""
-    private var rowIndex = 0
-    private var merges: [String] = []
+    var rowsXml = ""
+    var rowIndex = 0
+    var merges: [String] = []
 
     static func colLetter(_ col: Int) -> String {
         var c = col, s = ""
@@ -316,9 +316,9 @@ private func xmlEscape(_ s: String) -> String {
 // MARK: - Minimal zip writer (stored entries — no compression needed)
 
 private struct ZipArchive {
-    private var fileData = Data()
-    private var centralDirectory = Data()
-    private var entryCount: UInt16 = 0
+    var fileData = Data()
+    var centralDirectory = Data()
+    var entryCount: UInt16 = 0
 
     mutating func addFile(named name: String, data: Data) {
         let nameBytes = Data(name.utf8)

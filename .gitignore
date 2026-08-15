@@ -5,4 +5,14 @@ xcuserdata/
 
 # Build output
 build/
+.build/
 DerivedData/
+Android/.gradle/
+Android/build/
+Android/app/build/
+
+# Android signing secrets
+Android/app/keystore.properties
+Android/**/*.jks
+Android/**/*.keystore
+Android/fastlane/apikey.json

@@ -1,4 +1,7 @@
+import Foundation
+#if canImport(UIKit)
 import UIKit
+#endif
 
 func hammerTypeText(_ hammer: Hammer) -> String {
     let makeModel = [hammer.make, hammer.model].filter { !$0.isEmpty }.joined(separator: " ")
@@ -34,6 +37,7 @@ func buildCsv(_ pile: Pile) -> String {
 
 // MARK: - PDF (SCDOT Form 700.15 layout)
 
+#if canImport(UIKit)
 /// Generates a US-letter PDF mirroring Form 700.15's page-1 fields and the
 /// pages 2-4 blow log, using the same layout as the original export.
 enum PDFExporter {
@@ -259,11 +263,16 @@ enum PDFExporter {
         }
     }
 }
+#endif
 
 // MARK: - Temp file helper for the share sheet
 
 func writeTempExport(data: Data, filename: String) -> URL? {
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
+    // `.temporaryDirectory` falls back to the unwritable `/tmp` on Android (nothing sets
+    // `TMPDIR` there); the caches directory is writable and sandboxed on every platform.
+    let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+        ?? FileManager.default.temporaryDirectory
+    let url = dir.appendingPathComponent(filename)
     do {
         try data.write(to: url, options: .atomic)
         return url

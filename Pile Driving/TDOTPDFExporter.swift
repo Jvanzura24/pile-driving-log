@@ -1,3 +1,4 @@
+#if canImport(UIKit)
 import Foundation
 
 /* ---------------------------------------------------------------
@@ -19,3 +20,4 @@ enum TDOTPDFExporter {
         )
     }
 }
+#endif

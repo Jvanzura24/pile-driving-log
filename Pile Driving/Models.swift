@@ -274,7 +274,7 @@ struct VDOTFormData: Codable, Equatable {
 
     init() {}
 
-    private enum CodingKeys: String, CodingKey {
+    enum CodingKeys: String, CodingKey {
         case inspector, pileDrivingContractor, bearingCapacityRequired
         case designPileCapacity, substructureUnit, nearestBoringNumber
         case structureRange, telephoneNumber, payLength, requiredBlowCount
@@ -328,6 +328,8 @@ struct FormData: Codable, Equatable {
     var pilePointExposedLengthSize = ""
     /// "Steel" | "Concrete" — determines which tip-elev column is used on pages 2-4
     var pileMaterial = ""
+    /// Form 700.15 pages 2-4 far-right log column: "Stroke" | "Pressure"
+    var logMeasurement = "Stroke"
     var serialNumber = ""
     var energyPerBlow = ""
     var operatingRate = ""
@@ -374,9 +376,9 @@ struct FormData: Codable, Equatable {
 
     init() {}
 
-    private enum CodingKeys: String, CodingKey {
+    enum CodingKeys: String, CodingKey {
         case date, contractNumber, projectNumber, roadNumber, roadInfo
-        case pilePointExposedLengthSize, pileMaterial, serialNumber
+        case pilePointExposedLengthSize, pileMaterial, logMeasurement, serialNumber
         case energyPerBlow, operatingRate, factoredDesignLoadTons
         case nominalResistanceTons, resistanceFactor
         case requiredDrivingResistanceTons, drivingCriteria
@@ -409,6 +411,7 @@ struct FormData: Codable, Equatable {
         roadInfo = c.decodeDefault(String.self, forKey: .roadInfo)
         pilePointExposedLengthSize = c.decodeDefault(String.self, forKey: .pilePointExposedLengthSize)
         pileMaterial = c.decodeDefault(String.self, forKey: .pileMaterial)
+        logMeasurement = c.decodeDefault(String.self, forKey: .logMeasurement, defaultValue: "Stroke")
         serialNumber = c.decodeDefault(String.self, forKey: .serialNumber)
         energyPerBlow = c.decodeDefault(String.self, forKey: .energyPerBlow)
         operatingRate = c.decodeDefault(String.self, forKey: .operatingRate)

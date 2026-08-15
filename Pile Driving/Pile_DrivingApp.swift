@@ -1,3 +1,4 @@
+#if canImport(UIKit)
 //
 //  Pile_DrivingApp.swift
 //  Pile Driving
@@ -15,3 +16,4 @@ struct Pile_DrivingApp: App {
         }
     }
 }
+#endif

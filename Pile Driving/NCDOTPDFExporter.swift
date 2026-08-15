@@ -1,3 +1,4 @@
+#if canImport(UIKit)
 import UIKit
 
 /* ---------------------------------------------------------------
@@ -10,8 +11,8 @@ import UIKit
 
 enum NCDOTPDFExporter {
 
-    private static let templateName = "SECTION 450 - PILE DATA FORM"
-    private static let rowsPerPage = 30
+    static let templateName = "SECTION 450 - PILE DATA FORM"
+    static let rowsPerPage = 30
 
     static func buildPileDrivingDataFormPDF(_ pile: Pile) -> Data {
         let template = loadTemplate()
@@ -36,18 +37,18 @@ enum NCDOTPDFExporter {
         }
     }
 
-    private struct Template {
+    struct Template {
         let document: CGPDFDocument
         let page: CGPDFPage
     }
 
-    private static func loadTemplate() -> Template? {
+    static func loadTemplate() -> Template? {
         guard let url = Bundle.main.url(forResource: templateName, withExtension: "pdf") else { return nil }
         guard let document = CGPDFDocument(url as CFURL), let page = document.page(at: 1) else { return nil }
         return Template(document: document, page: page)
     }
 
-    private static func drawTemplate(_ page: CGPDFPage, in cg: CGContext, pageSize: CGSize) {
+    static func drawTemplate(_ page: CGPDFPage, in cg: CGContext, pageSize: CGSize) {
         cg.saveGState()
         cg.translateBy(x: 0, y: pageSize.height)
         cg.scaleBy(x: 1, y: -1)
@@ -55,7 +56,7 @@ enum NCDOTPDFExporter {
         cg.restoreGState()
     }
 
-    private static func drawTemplateMissingNotice(pageSize: CGSize) {
+    static func drawTemplateMissingNotice(pageSize: CGSize) {
         let message = "NCDOT template missing: \(templateName).pdf"
         (message as NSString).draw(
             at: CGPoint(x: 36, y: 36),
@@ -64,7 +65,7 @@ enum NCDOTPDFExporter {
         UIBezierPath(rect: CGRect(x: 24, y: 24, width: pageSize.width - 48, height: pageSize.height - 48)).stroke()
     }
 
-    private static func drawValues(for pile: Pile, feet: [FootRecord], pageSize: CGSize) {
+    static func drawValues(for pile: Pile, feet: [FootRecord], pageSize: CGSize) {
         let fd = pile.formData
         let nc = fd.ncdot
         let sx = pageSize.width / 612
@@ -186,3 +187,4 @@ enum NCDOTPDFExporter {
         draw(nc.sheetCount, 524, 763, fontSize: 7.2)
     }
 }
+#endif

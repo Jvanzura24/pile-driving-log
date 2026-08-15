@@ -9,31 +9,40 @@ import SwiftUI
 
 enum Screen: Equatable {
     case list, setup, log, formData, summary, reference
-    #if DEBUG
+    #if DEBUG && canImport(UIKit)
     case pdfPreview   // screenshot support only — see jumpToDemoScreen()
     #endif
 }
 
 struct ContentView: View {
-    @StateObject private var store = PileStore()
-    @AppStorage("hasSeenOnboardingWalkthrough") private var hasSeenOnboardingWalkthrough = false
-    @State private var screen: Screen = .list
-    @State private var preReferenceScreen: Screen = .list
-    @State private var pile: Pile?
-    @State private var errorMessage = ""
-    @State private var showOnboardingWalkthrough = false
+    @State var store = PileStore()
+    @AppStorage("hasSeenOnboardingWalkthrough") var hasSeenOnboardingWalkthrough = false
+    @State var screen: Screen = .list
+    @State var preReferenceScreen: Screen = .list
+    @State var pile: Pile?
+    @State var errorMessage = ""
+    @State var showOnboardingWalkthrough = false
+#if os(Android)
+    @AppStorage("androidReferenceButtonLayoutX") var referenceButtonLayoutX = 0.0
+    @AppStorage("androidReferenceButtonLayoutY") var referenceButtonLayoutY = 0.0
+    @State var referenceButtonDrag = CGSize.zero
+#endif
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             Theme.bg.ignoresSafeArea()
             content
             if screen != .reference {
+#if os(Android)
                 referenceButton
+#else
+                referenceButton
+#endif
             }
         }
         .preferredColorScheme(.dark)
         .tint(Theme.accent)
-        .sheet(isPresented: $showOnboardingWalkthrough) {
+        .fullScreenCover(isPresented: $showOnboardingWalkthrough) {
             OnboardingWalkthroughView {
                 hasSeenOnboardingWalkthrough = true
                 showOnboardingWalkthrough = false
@@ -41,7 +50,8 @@ struct ContentView: View {
             .interactiveDismissDisabled()
         }
         .onAppear {
-            #if DEBUG
+            PlatformSupport.setAndroidDrivingScreen(screen == .log)
+            #if DEBUG && canImport(UIKit)
             jumpToDemoScreen()
             if CommandLine.arguments.contains("-demoScreen") { return }
             #endif
@@ -49,12 +59,27 @@ struct ContentView: View {
                 showOnboardingWalkthrough = true
             }
         }
+        .onChange(of: screen) {
+            PlatformSupport.setAndroidDrivingScreen(screen == .log)
+        }
+        .alert("Couldn't save local data", isPresented: persistenceErrorPresented) {
+            Button("OK") { store.clearPersistenceError() }
+        } message: {
+            Text(store.lastPersistenceError ?? "An unknown storage error occurred.")
+        }
     }
 
-    #if DEBUG
+    var persistenceErrorPresented: Binding<Bool> {
+        Binding(
+            get: { store.lastPersistenceError != nil },
+            set: { if !$0 { store.clearPersistenceError() } }
+        )
+    }
+
+    #if DEBUG && canImport(UIKit)
     /// Screenshot support: "-demoScreen driving|summary|formData|reference"
     /// jumps straight to that screen using the seeded demo piles.
-    private func jumpToDemoScreen() {
+    func jumpToDemoScreen() {
         let args = CommandLine.arguments
         guard let i = args.firstIndex(of: "-demoScreen"), i + 1 < args.count else { return }
         let target = args[i + 1]
@@ -71,7 +96,7 @@ struct ContentView: View {
     }
     #endif
 
-    @ViewBuilder private var content: some View {
+    @ViewBuilder var content: some View {
         switch screen {
         case .list:
             PileListView(store: store, error: errorMessage, onOpen: openPile) {
@@ -165,7 +190,7 @@ struct ContentView: View {
                 onStartWalkthrough: { showOnboardingWalkthrough = true }
             )
 
-        #if DEBUG
+        #if DEBUG && canImport(UIKit)
         case .pdfPreview:
             if let p = pile {
                 DemoPDFScreen(pile: p, onBack: { screen = .summary })
@@ -174,14 +199,14 @@ struct ContentView: View {
         }
     }
 
-    private var pileBinding: Binding<Pile> {
+    var pileBinding: Binding<Pile> {
         Binding(
             get: { pile ?? Pile() },
             set: { pile = $0 }
         )
     }
 
-    private func openPile(_ id: String) {
+    func openPile(_ id: String) {
         errorMessage = ""
         guard let p = store.loadPile(id: id) else {
             errorMessage = "Couldn't load that pile record."
@@ -191,26 +216,63 @@ struct ContentView: View {
         screen = p.finished ? .summary : .log
     }
 
-    private var referenceButton: some View {
+    var referenceIcon: some View {
+        Text("📖")
+            .font(.system(size: 20))
+            .frame(width: 48, height: 48)
+            .background(Theme.surfaceRaised)
+            .clipShape(Circle())
+            .overlay(Circle().stroke(Theme.accent))
+            .shadow(color: .black.opacity(0.4), radius: 7, y: 4)
+    }
+
+    var referenceButtonLabel: some View {
         Button {
             preReferenceScreen = screen
             screen = .reference
         } label: {
-            Text("📖")
-                .font(.system(size: 20))
-                .frame(width: 48, height: 48)
-                .background(Theme.surfaceRaised)
-                .clipShape(Circle())
-                .overlay(Circle().stroke(Theme.accent))
-                .shadow(color: .black.opacity(0.4), radius: 7, y: 4)
+            referenceIcon
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\((pile?.dotAgency ?? .scdot).shortName) reference")
         .padding(.trailing, 18)
         .padding(.bottom, 84)
     }
+
+#if os(Android)
+    var referenceButton: some View {
+        referenceIcon
+            .accessibilityLabel("\((pile?.dotAgency ?? .scdot).shortName) reference")
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        referenceButtonDrag = value.translation
+                    }
+                    .onEnded { value in
+                        let distance = max(abs(value.translation.width), abs(value.translation.height))
+                        if distance < 8 {
+                            referenceButtonDrag = .zero
+                            preReferenceScreen = screen
+                            screen = .reference
+                            return
+                        }
+                        referenceButtonLayoutX += value.translation.width
+                        referenceButtonLayoutY += value.translation.height
+                        referenceButtonDrag = .zero
+                    }
+            )
+            // Layout padding, unlike .offset, moves Android's pointer-input
+            // target together with the rendered icon.
+            .padding(.trailing, 18 - referenceButtonLayoutX - referenceButtonDrag.width)
+            .padding(.bottom, 84 - referenceButtonLayoutY - referenceButtonDrag.height)
+    }
+#else
+    var referenceButton: some View { referenceButtonLabel }
+#endif
 }
 
+#if canImport(UIKit)
 #Preview {
     ContentView()
 }
+#endif

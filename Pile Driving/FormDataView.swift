@@ -6,7 +6,10 @@ struct FormDataView: View {
     let onCancel: () -> Void
     let onSave: (Pile) -> Void
 
-    @State private var fd: FormData
+    @State var fd: FormData
+#if os(Android)
+    @State var validationMessage = ""
+#endif
 
     init(pile: Pile, onCancel: @escaping () -> Void, onSave: @escaping (Pile) -> Void) {
         self.pile = pile
@@ -38,23 +41,39 @@ struct FormDataView: View {
                 .padding(.top, 16)
                 .padding(.bottom, 40)
             }
-            .scrollDismissesKeyboard(.interactively)
-        }
-        .background(Theme.bg)
-        .safeAreaInset(edge: .bottom) {
-            PrimaryButton(title: "Save \(pile.dotAgency.formTitle) Details") {
-                var p = pile
-                p.formData = fd
-                onSave(p)
+            .platformScrollDismissesKeyboard()
+
+            VStack(spacing: 8) {
+#if os(Android)
+                if !validationMessage.isEmpty {
+                    Text(validationMessage)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.warn)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+#endif
+                PrimaryButton(title: "Save \(pile.dotAgency.formTitle) Details") {
+#if os(Android)
+                    if let field = invalidAndroidElevationField {
+                        validationMessage = "\(field) must be a number or left blank."
+                        return
+                    }
+                    validationMessage = ""
+#endif
+                    var p = pile
+                    p.formData = fd
+                    onSave(p)
+                }
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 14)
             .background(Theme.bg)
             .overlay(alignment: .top) { Theme.line.frame(height: 1) }
         }
+        .background(Theme.bg)
     }
 
-    @ViewBuilder private var detailSections: some View {
+    @ViewBuilder var detailSections: some View {
         switch pile.dotAgency {
         case .scdot:
             contractSection
@@ -91,9 +110,22 @@ struct FormDataView: View {
         }
     }
 
-    private var contractSection: some View {
+    var contractSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("Contract")
+#if os(Android)
+            LabeledField(label: "Date") {
+                ThemedTextField(placeholder: "YYYY-MM-DD", text: $fd.date)
+            }
+            HStack(spacing: 10) {
+                LabeledField(label: "Contract #") {
+                    ThemedTextField(text: $fd.contractNumber)
+                }
+                LabeledField(label: "Project #") {
+                    ThemedTextField(text: $fd.projectNumber)
+                }
+            }
+#else
             HStack(spacing: 10) {
                 LabeledField(label: "Date") {
                     ThemedTextField(placeholder: "YYYY-MM-DD", text: $fd.date)
@@ -105,6 +137,7 @@ struct FormDataView: View {
                     ThemedTextField(text: $fd.projectNumber)
                 }
             }
+#endif
             HStack(alignment: .top, spacing: 10) {
                 LabeledField(label: "Road #") {
                     ThemedTextField(text: $fd.roadNumber)
@@ -117,7 +150,41 @@ struct FormDataView: View {
         }
     }
 
-    private var pileSection: some View {
+#if os(Android)
+    var invalidAndroidElevationField: String? {
+        var fields: [(String, String)] = [
+            ("Template elevation", fd.templateElev),
+            ("Water elevation", fd.waterElev),
+            ("Minimum concrete tip elevation", fd.minConcreteTipElev),
+            ("Minimum steel tip elevation", fd.minSteelTipElev),
+            ("Pile cut-off elevation", fd.pileCutOffElev),
+            ("Original ground elevation", fd.originalGroundElev),
+            ("Final concrete tip elevation", fd.finalElevConcreteTip),
+            ("Final steel tip elevation", fd.finalElevSteelTip),
+            ("Bottom predrilled-hole elevation", fd.bottomElevPredrilledHole),
+        ]
+        switch pile.dotAgency {
+        case .gdot:
+            fields += [("Plan tip elevation", fd.gdot.planTipElevation), ("Final tip elevation", fd.gdot.finalTipElevation), ("Pile head elevation", fd.gdot.pileHeadElevation), ("Ground elevation", fd.gdot.groundElevation)]
+        case .tdot:
+            fields += [("Plan tip elevation", fd.tdot.planTipElevation), ("Final tip elevation", fd.tdot.finalTipElevation), ("Pile head elevation", fd.tdot.pileHeadElevation), ("Ground elevation", fd.tdot.groundElevation)]
+        case .fdot:
+            fields += [("DC2 elevation", fd.fdot.dc2Elevation), ("Scour elevation", fd.fdot.scourElevation), ("TBM/BM elevation", fd.fdot.tbmBmElevation), ("HI elevation", fd.fdot.hiElevation), ("Preformed elevation", fd.fdot.preformedElevation), ("Bottom excavation elevation", fd.fdot.bottomExcavationElevation), ("Pile head elevation", fd.fdot.pileHeadElevation), ("Pile tip elevation", fd.fdot.pileTipElevation), ("Soil plug elevation", fd.fdot.soilPlugElevation), ("Natural ground elevation", fd.fdot.naturalGroundElevation)]
+        case .ncdot:
+            fields += [("Jetting elevation", fd.ncdot.jettingElevation)]
+        case .vdot:
+            fields += [("Reference elevation", fd.vdot.referenceElevation), ("Cutoff elevation", fd.vdot.cutoffElevation), ("Ground elevation", fd.vdot.groundElevation), ("Actual tip elevation", fd.vdot.actualTipElevation), ("Plan tip elevation", fd.vdot.planTipElevation), ("Prebored/jetted elevation", fd.vdot.preboredJettedElevation)]
+        case .scdot:
+            break
+        }
+        return fields.first {
+            let value = $0.1.trimmingCharacters(in: .whitespacesAndNewlines)
+            return !value.isEmpty && Double(value) == nil
+        }?.0
+    }
+#endif
+
+    var pileSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("Pile")
             LabeledField(label: "Pile point exposed length/size") {
@@ -135,7 +202,7 @@ struct FormDataView: View {
         }
     }
 
-    private var hammerCriteriaSection: some View {
+    var hammerCriteriaSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("Hammer & Driving Criteria")
             HStack(spacing: 10) {
@@ -174,6 +241,13 @@ struct FormDataView: View {
             LabeledField(label: "Pile cushion type & thickness") {
                 ThemedTextField(text: $fd.pileCushionTypeThickness)
             }
+            LabeledField(label: "Blow log far-right column") {
+                ThemedPicker(
+                    options: ["Stroke", "Pressure"],
+                    labels: ["Stroke", "Pressure"],
+                    selection: $fd.logMeasurement
+                )
+            }
             HStack(spacing: 10) {
                 LabeledField(label: "Required min. penetration (ft)") {
                     ThemedTextField(text: $fd.requiredMinPenetration, keyboard: .decimalPad)
@@ -193,7 +267,7 @@ struct FormDataView: View {
         }
     }
 
-    private var elevationsSection: some View {
+    var elevationsSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("Elevations")
             NAField(label: "Template Elev.", text: $fd.templateElev, na: $fd.templateElevNA, numeric: true, signed: true)
@@ -211,7 +285,7 @@ struct FormDataView: View {
         }
     }
 
-    private var alignmentSection: some View {
+    var alignmentSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("Alignment & Splices")
             NAField(label: "Pile Vertical Alignment", text: $fd.pileVerticalAlignment, na: $fd.pileVerticalAlignmentNA)
@@ -238,7 +312,7 @@ struct FormDataView: View {
         }
     }
 
-    private var additionalSection: some View {
+    var additionalSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("Additional Info")
             TextEditor(text: $fd.additionalInfo)
@@ -256,9 +330,9 @@ struct FormDataView: View {
 
     // MARK: - GDOT / TDOT
 
-    private var gdotLikeAgencyName: String { pile.dotAgency.shortName }
+    var gdotLikeAgencyName: String { pile.dotAgency.shortName }
 
-    private func gdotLikeField(_ keyPath: WritableKeyPath<GDOTFormData, String>) -> Binding<String> {
+    func gdotLikeField(_ keyPath: WritableKeyPath<GDOTFormData, String>) -> Binding<String> {
         Binding(
             get: {
                 if pile.dotAgency == .tdot {
@@ -276,14 +350,14 @@ struct FormDataView: View {
         )
     }
 
-    private var vdotInspectorBinding: Binding<String> {
+    var vdotInspectorBinding: Binding<String> {
         Binding(
             get: { fd.vdot.inspector.isEmpty ? fd.gdot.inspector : fd.vdot.inspector },
             set: { fd.vdot.inspector = $0 }
         )
     }
 
-    private var gdotProjectSection: some View {
+    var gdotProjectSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("\(gdotLikeAgencyName) Project")
             HStack(spacing: 10) {
@@ -299,7 +373,7 @@ struct FormDataView: View {
         }
     }
 
-    private var gdotHammerCriteriaSection: some View {
+    var gdotHammerCriteriaSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("\(gdotLikeAgencyName) Hammer & Criteria")
             HStack(spacing: 10) {
@@ -315,7 +389,7 @@ struct FormDataView: View {
         }
     }
 
-    private var gdotFoundationSection: some View {
+    var gdotFoundationSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("\(gdotLikeAgencyName) Foundation")
             HStack(spacing: 10) {
@@ -335,7 +409,7 @@ struct FormDataView: View {
         }
     }
 
-    private var gdotInspectionSection: some View {
+    var gdotInspectionSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("\(gdotLikeAgencyName) Inspection")
             HStack(spacing: 10) {
@@ -349,7 +423,7 @@ struct FormDataView: View {
 
     // MARK: - FDOT
 
-    private var fdotProjectSection: some View {
+    var fdotProjectSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("FDOT Project")
             HStack(spacing: 10) {
@@ -368,7 +442,7 @@ struct FormDataView: View {
         }
     }
 
-    private var fdotDrivingCriteriaSection: some View {
+    var fdotDrivingCriteriaSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("FDOT Driving Criteria")
             HStack(spacing: 10) {
@@ -387,7 +461,7 @@ struct FormDataView: View {
         }
     }
 
-    private var fdotPileDataSection: some View {
+    var fdotPileDataSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("FDOT Pile Data")
             HStack(spacing: 10) {
@@ -402,7 +476,7 @@ struct FormDataView: View {
         }
     }
 
-    private var fdotSurveyElevationSection: some View {
+    var fdotSurveyElevationSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("FDOT Survey & Elevations")
             HStack(spacing: 10) {
@@ -447,7 +521,7 @@ struct FormDataView: View {
         }
     }
 
-    private var fdotActivitySection: some View {
+    var fdotActivitySection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("FDOT Activity")
             HStack(spacing: 10) {
@@ -465,7 +539,7 @@ struct FormDataView: View {
 
     // MARK: - NCDOT
 
-    private var ncdotProjectSection: some View {
+    var ncdotProjectSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("NCDOT Project")
             HStack(spacing: 10) {
@@ -492,7 +566,7 @@ struct FormDataView: View {
         }
     }
 
-    private var ncdotPileElevationSection: some View {
+    var ncdotPileElevationSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("NCDOT Pile & Elevations")
             HStack(spacing: 10) {
@@ -515,7 +589,7 @@ struct FormDataView: View {
         }
     }
 
-    private var ncdotHammerCushionSection: some View {
+    var ncdotHammerCushionSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("NCDOT Hammer & Cushions")
             HStack(spacing: 10) {
@@ -535,7 +609,7 @@ struct FormDataView: View {
         }
     }
 
-    private var ncdotSheetRemarksSection: some View {
+    var ncdotSheetRemarksSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("NCDOT Sheet & Remarks")
             HStack(spacing: 10) {
@@ -548,7 +622,7 @@ struct FormDataView: View {
 
     // MARK: - VDOT
 
-    private var vdotProjectSection: some View {
+    var vdotProjectSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("VDOT Project")
             HStack(spacing: 10) {
@@ -572,7 +646,7 @@ struct FormDataView: View {
         }
     }
 
-    private var vdotHammerCapacitySection: some View {
+    var vdotHammerCapacitySection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("VDOT Hammer & Capacity")
             HStack(spacing: 10) {
@@ -596,7 +670,7 @@ struct FormDataView: View {
         }
     }
 
-    private var vdotElevationReferenceSection: some View {
+    var vdotElevationReferenceSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("VDOT Elevations & Reference")
             HStack(spacing: 10) {
@@ -619,7 +693,7 @@ struct FormDataView: View {
         }
     }
 
-    private var vdotRefusalReboundSection: some View {
+    var vdotRefusalReboundSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle("VDOT Refusal & Rebound")
             HStack(spacing: 10) {
@@ -644,14 +718,14 @@ struct FormDataView: View {
         }
     }
 
-    private var ncdotInitialDriveDateBinding: Binding<String> {
+    var ncdotInitialDriveDateBinding: Binding<String> {
         Binding(
             get: { fd.ncdot.initialDriveDate.isEmpty ? fd.date : fd.ncdot.initialDriveDate },
             set: { fd.ncdot.initialDriveDate = $0 }
         )
     }
 
-    private var ncdotFinalTipBinding: Binding<String> {
+    var ncdotFinalTipBinding: Binding<String> {
         Binding(
             get: { fd.finalElevSteelTip.isEmpty ? fd.finalElevConcreteTip : fd.finalElevSteelTip },
             set: {
@@ -664,20 +738,20 @@ struct FormDataView: View {
         )
     }
 
-    private var structureBinding: Binding<String> { readOnlyPileBinding(pile.structure) }
-    private var bridgeBentBinding: Binding<String> { readOnlyPileBinding(pile.bridgeBent) }
-    private var pileNumberBinding: Binding<String> { readOnlyPileBinding(pile.pileNumber) }
-    private var pileLengthBinding: Binding<String> { readOnlyPileBinding(pile.pileLengthFt) }
-    private var pileTypeBinding: Binding<String> { readOnlyPileBinding(pile.pileType) }
-    private var contractorBinding: Binding<String> { readOnlyPileBinding(pile.contractor) }
-    private var hammerMakeModelBinding: Binding<String> { readOnlyPileBinding(hammerTypeText(pile.hammer)) }
-    private var ramWeightBinding: Binding<String> { readOnlyPileBinding(pile.hammer.ramWeightLb) }
+    var structureBinding: Binding<String> { readOnlyPileBinding(pile.structure) }
+    var bridgeBentBinding: Binding<String> { readOnlyPileBinding(pile.bridgeBent) }
+    var pileNumberBinding: Binding<String> { readOnlyPileBinding(pile.pileNumber) }
+    var pileLengthBinding: Binding<String> { readOnlyPileBinding(pile.pileLengthFt) }
+    var pileTypeBinding: Binding<String> { readOnlyPileBinding(pile.pileType) }
+    var contractorBinding: Binding<String> { readOnlyPileBinding(pile.contractor) }
+    var hammerMakeModelBinding: Binding<String> { readOnlyPileBinding(hammerTypeText(pile.hammer)) }
+    var ramWeightBinding: Binding<String> { readOnlyPileBinding(pile.hammer.ramWeightLb) }
 
-    private func readOnlyPileBinding(_ value: String) -> Binding<String> {
+    func readOnlyPileBinding(_ value: String) -> Binding<String> {
         Binding(get: { value }, set: { _ in })
     }
 
-    private var fdotMinTipBinding: Binding<String> {
+    var fdotMinTipBinding: Binding<String> {
         Binding(
             get: { fd.minSteelTipElev.isEmpty ? fd.minConcreteTipElev : fd.minSteelTipElev },
             set: {
@@ -690,7 +764,7 @@ struct FormDataView: View {
         )
     }
 
-    private func multilineField(title: String, text: Binding<String>) -> some View {
+    func multilineField(title: String, text: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             FieldLabel(title)
             TextEditor(text: text)

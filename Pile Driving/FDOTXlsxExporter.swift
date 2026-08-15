@@ -9,8 +9,8 @@ import Foundation
 ------------------------------------------------------------------*/
 
 enum FDOTXlsxExporter {
-    private static let templateDirectory = "FDOTForm70001060Template"
-    private static let templateExtension = "bundle"
+    static let templateDirectory = "FDOTForm70001060Template"
+    static let templateExtension = "bundle"
 
     static func buildFormXlsx(_ pile: Pile) -> Data? {
         if let root = Bundle.main.url(forResource: templateDirectory, withExtension: templateExtension) {
@@ -21,7 +21,7 @@ enum FDOTXlsxExporter {
                 .flatMap { try? Data(contentsOf: $0) }
     }
 
-    private static func buildFromTemplateDirectory(_ root: URL, _ pile: Pile) -> Data? {
+    static func buildFromTemplateDirectory(_ root: URL, _ pile: Pile) -> Data? {
         var zip = FDOTZipArchive()
         guard let enumerator = FileManager.default.enumerator(
             at: root,
@@ -39,7 +39,7 @@ enum FDOTXlsxExporter {
         return zip.finish()
     }
 
-    private static func buildFromFlattenedResources(_ pile: Pile) -> Data? {
+    static func buildFromFlattenedResources(_ pile: Pile) -> Data? {
         guard let resourceURL = Bundle.main.resourceURL,
               let files = try? FileManager.default.contentsOfDirectory(at: resourceURL, includingPropertiesForKeys: nil)
         else { return nil }
@@ -58,7 +58,7 @@ enum FDOTXlsxExporter {
         return added > 0 ? zip.finish() : nil
     }
 
-    private static func filledData(_ data: Data, relativePath: String, pile: Pile) -> Data {
+    static func filledData(_ data: Data, relativePath: String, pile: Pile) -> Data {
         var data = data
         if relativePath == "xl/worksheets/sheet1.xml", var xml = String(data: data, encoding: .utf8) {
             fillPageOne(&xml, pile)
@@ -73,7 +73,7 @@ enum FDOTXlsxExporter {
         return data
     }
 
-    private static func relativePathForFlattenedResource(named name: String) -> String? {
+    static func relativePathForFlattenedResource(named name: String) -> String? {
         if name == "[Content_Types].xml" { return name }
         if name == ".rels" { return "_rels/.rels" }
         if name == "workbook.xml" { return "xl/workbook.xml" }
@@ -96,7 +96,7 @@ enum FDOTXlsxExporter {
         return nil
     }
 
-    private static func logPageIndex(for path: String) -> Int? {
+    static func logPageIndex(for path: String) -> Int? {
         switch path {
         case "xl/worksheets/sheet2.xml": return 0
         case "xl/worksheets/sheet3.xml": return 1
@@ -107,7 +107,7 @@ enum FDOTXlsxExporter {
         }
     }
 
-    private static func fillPageOne(_ xml: inout String, _ pile: Pile) {
+    static func fillPageOne(_ xml: inout String, _ pile: Pile) {
         let fd = pile.formData
         let ff = fd.fdot
         let location = ff.centerlinePierBentStation.isEmpty ? (fd.roadInfo.isEmpty ? pile.location : fd.roadInfo) : ff.centerlinePierBentStation
@@ -175,13 +175,13 @@ enum FDOTXlsxExporter {
         setNumericOrTextCell(&xml, ref: "BS157", value: ff.batterHorizontal)
     }
 
-    private static func fillReferenceInputs(_ xml: inout String, _ pile: Pile) {
+    static func fillReferenceInputs(_ xml: inout String, _ pile: Pile) {
         let fd = pile.formData
         setNumericOrTextCell(&xml, ref: "H17", value: fd.templateElevNA ? "" : fd.templateElev)
         setTextCell(&xml, ref: "AJ17", value: fd.fdot.referenceDescription)
     }
 
-    private static func fillLogPage(_ xml: inout String, _ pile: Pile, pageIndex: Int) {
+    static func fillLogPage(_ xml: inout String, _ pile: Pile, pageIndex: Int) {
         let rowsPerPage = 99
         let start = pageIndex * rowsPerPage
         let end = min(start + rowsPerPage, pile.feet.count)
@@ -211,11 +211,11 @@ enum FDOTXlsxExporter {
         }
     }
 
-    private static func firstNonEmpty(_ values: [String]) -> String {
+    static func firstNonEmpty(_ values: [String]) -> String {
         values.first { !$0.isEmpty } ?? ""
     }
 
-    private static func setNumericOrTextCell(_ xml: inout String, ref: String, value: String) {
+    static func setNumericOrTextCell(_ xml: inout String, ref: String, value: String) {
         if let number = Double(value.trimmingCharacters(in: .whitespacesAndNewlines)) {
             setNumericCell(&xml, ref: ref, value: number)
         } else {
@@ -223,18 +223,18 @@ enum FDOTXlsxExporter {
         }
     }
 
-    private static func setNumericCell(_ xml: inout String, ref: String, value: Double) {
+    static func setNumericCell(_ xml: inout String, ref: String, value: Double) {
         let text = value == value.rounded() ? String(Int(value)) : String(format: "%.3f", value)
         setCell(&xml, ref: ref, innerXML: "<v>\(text)</v>", type: nil)
     }
 
-    private static func setTextCell(_ xml: inout String, ref: String, value: String) {
+    static func setTextCell(_ xml: inout String, ref: String, value: String) {
         guard !value.isEmpty else { return }
         let escaped = xmlEscape(value)
         setCell(&xml, ref: ref, innerXML: "<is><t>\(escaped)</t></is>", type: "inlineStr")
     }
 
-    private static func setCell(_ xml: inout String, ref: String, innerXML: String, type: String?) {
+    static func setCell(_ xml: inout String, ref: String, innerXML: String, type: String?) {
         guard let start = xml.range(of: "<c r=\"\(ref)\"") else { return }
         guard let tagEnd = xml[start.lowerBound...].firstIndex(of: ">") else { return }
         let tagText = String(xml[start.lowerBound...tagEnd])
@@ -249,7 +249,7 @@ enum FDOTXlsxExporter {
         }
     }
 
-    private static func styleAttribute(from tag: String) -> String {
+    static func styleAttribute(from tag: String) -> String {
         guard let styleStart = tag.range(of: " s=\"") else { return "" }
         let valueStart = styleStart.upperBound
         guard let valueEnd = tag[valueStart...].firstIndex(of: "\"") else { return "" }
@@ -266,9 +266,9 @@ private func xmlEscape(_ value: String) -> String {
 }
 
 private struct FDOTZipArchive {
-    private var fileData = Data()
-    private var centralDirectory = Data()
-    private var entryCount: UInt16 = 0
+    var fileData = Data()
+    var centralDirectory = Data()
+    var entryCount: UInt16 = 0
 
     mutating func addFile(named name: String, data: Data) {
         let nameBytes = Data(name.utf8)

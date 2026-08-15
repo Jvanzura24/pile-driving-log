@@ -1,3 +1,4 @@
+#if canImport(UIKit)
 import UIKit
 
 /* ---------------------------------------------------------------
@@ -164,19 +165,19 @@ enum FDOTPDFExporter {
         }
     }
 
-    private static func plannedTipElevation(_ fd: FormData) -> String {
+    static func plannedTipElevation(_ fd: FormData) -> String {
         if !fd.minSteelTipElevNA, !fd.minSteelTipElev.isEmpty { return fd.minSteelTipElev }
         if !fd.minConcreteTipElevNA, !fd.minConcreteTipElev.isEmpty { return fd.minConcreteTipElev }
         return ""
     }
 
-    private static func finalTipElevation(_ fd: FormData) -> String {
+    static func finalTipElevation(_ fd: FormData) -> String {
         if !fd.finalElevSteelTipNA, !fd.finalElevSteelTip.isEmpty { return fd.finalElevSteelTip }
         if !fd.finalElevConcreteTipNA, !fd.finalElevConcreteTip.isEmpty { return fd.finalElevConcreteTip }
         return ""
     }
 
-    private static func drawLogHeader(
+    static func drawLogHeader(
         y: inout CGFloat,
         margin: CGFloat,
         rightX: CGFloat,
@@ -192,7 +193,7 @@ enum FDOTPDFExporter {
         y += 18
     }
 
-    private static func drawLogRow(
+    static func drawLogRow(
         _ foot: FootRecord,
         pile: Pile,
         y: inout CGFloat,
@@ -222,3 +223,4 @@ enum FDOTPDFExporter {
         y += 16
     }
 }
+#endif

@@ -1,6 +1,6 @@
 import SwiftUI
 
-private enum WalkthroughVisual {
+enum WalkthroughVisual {
     case newPile
     case criteria
     case driving
@@ -9,7 +9,11 @@ private enum WalkthroughVisual {
     case references
 }
 
-private struct WalkthroughStep {
+struct WalkthroughStep {
+    /// A plain emoji glyph, not an SF Symbol name — several of the SF Symbols previously used
+    /// here (hammer.fill, number.square.fill, doc.text.fill, book.fill) aren't in Skip's SF
+    /// Symbol → Material icon table, so on Android they silently fell back to a warning-triangle
+    /// icon. Emoji render identically on both platforms without depending on that table.
     let symbolName: String
     let title: String
     let message: String
@@ -19,49 +23,49 @@ private struct WalkthroughStep {
 struct OnboardingWalkthroughView: View {
     let onFinish: () -> Void
 
-    @State private var stepIndex = 0
+    @State var stepIndex = 0
 
-    private let steps = [
+    let steps = [
         WalkthroughStep(
-            symbolName: "plus.circle.fill",
+            symbolName: "➕",
             title: "Start a pile record",
             message: "Tap New Pile, choose the DOT or state, then enter the project, structure, pile number, pile size, and starting foot mark before you begin driving.",
             visual: .newPile
         ),
         WalkthroughStep(
-            symbolName: "hammer.fill",
+            symbolName: "🔨",
             title: "Set driving criteria",
             message: "Enter the hammer setup and required driving criteria. The driving log uses these values for live stroke estimates, tip elevation, and refusal alerts.",
             visual: .criteria
         ),
         WalkthroughStep(
-            symbolName: "number.square.fill",
+            symbolName: "🔢",
             title: "Record each foot",
             message: "On the driving screen, tap once for every hammer blow. Swipe when you reach the next foot mark; the swipe advances the log but does not count as a blow. The time between your blow taps is what the app uses to calculate stroke height.",
             visual: .driving
         ),
         WalkthroughStep(
-            symbolName: "doc.text.fill",
+            symbolName: "📄",
             title: "Complete agency form data",
             message: "Open Details from the driving log or summary to fill the agency-specific form fields needed for the final report.",
             visual: .details
         ),
         WalkthroughStep(
-            symbolName: "square.and.arrow.up.fill",
+            symbolName: "📤",
             title: "Finish and export",
             message: "When driving is complete, finish the pile, review the summary, then export or share the available PDF and workbook reports.",
             visual: .export
         ),
         WalkthroughStep(
-            symbolName: "book.fill",
+            symbolName: "📖",
             title: "Use references anytime",
             message: "Tap the book button to open the DOT reference screen, keep your own criteria notes, or replay this walkthrough from the help button.",
             visual: .references
         )
     ]
 
-    private var currentStep: WalkthroughStep { steps[stepIndex] }
-    private var isLastStep: Bool { stepIndex == steps.count - 1 }
+    var currentStep: WalkthroughStep { steps[stepIndex] }
+    var isLastStep: Bool { stepIndex == steps.count - 1 }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -95,7 +99,7 @@ struct OnboardingWalkthroughView: View {
                                 .font(.system(size: 24, weight: .heavy))
                                 .foregroundStyle(Theme.text)
                         } icon: {
-                            Image(systemName: currentStep.symbolName)
+                            Text(currentStep.symbolName)
                                 .font(.system(size: 20, weight: .semibold))
                                 .foregroundStyle(Theme.accent)
                         }
@@ -106,7 +110,7 @@ struct OnboardingWalkthroughView: View {
                             .lineSpacing(4)
                             .foregroundStyle(Theme.textDim)
                             .multilineTextAlignment(.center)
-                            .frame(maxWidth: 410)
+                            .frame(maxWidth: .infinity)
                     }
                 }
                 .padding(.horizontal, 24)
@@ -156,7 +160,7 @@ struct OnboardingWalkthroughView: View {
     }
 }
 
-private struct WalkthroughMockScreen: View {
+struct WalkthroughMockScreen: View {
     let visual: WalkthroughVisual
 
     var body: some View {
@@ -183,7 +187,7 @@ private struct WalkthroughMockScreen: View {
         .shadow(color: .black.opacity(0.28), radius: 14, y: 8)
     }
 
-    @ViewBuilder private var mockHeader: some View {
+    @ViewBuilder var mockHeader: some View {
         if visual == .newPile || visual == .references {
             EmptyView()
         } else {
@@ -207,7 +211,7 @@ private struct WalkthroughMockScreen: View {
         }
     }
 
-    private var headerTitle: String {
+    var headerTitle: String {
         switch visual {
         case .newPile, .references:
             return "Pile Driving"
@@ -220,7 +224,7 @@ private struct WalkthroughMockScreen: View {
         }
     }
 
-    private var leftHeaderText: String {
+    var leftHeaderText: String {
         switch visual {
         case .newPile, .references:
             return "FIELD LOG"
@@ -231,7 +235,7 @@ private struct WalkthroughMockScreen: View {
         }
     }
 
-    private var rightHeaderText: String {
+    var rightHeaderText: String {
         switch visual {
         case .criteria, .newPile, .references:
             return ""
@@ -242,14 +246,14 @@ private struct WalkthroughMockScreen: View {
         }
     }
 
-    @ViewBuilder private var mockContent: some View {
+    @ViewBuilder var mockContent: some View {
         switch visual {
         case .newPile:
             VStack(alignment: .leading, spacing: 9) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("FIELD LOG")
                         .font(.system(size: 8, weight: .bold))
-                        .kerning(1)
+                        .platformKerning(1)
                         .foregroundStyle(Theme.accent)
                     Text("Pile Driving")
                         .font(.system(size: 22, weight: .heavy))
@@ -300,9 +304,9 @@ private struct WalkthroughMockScreen: View {
                             miniReadoutLarge(label: "BLOWS", value: "8", accent: false)
                         }
                         HStack(spacing: 6) {
-                            mockReadout("Last stroke", "3.1 ft")
-                            mockReadout("Blow rate", "72 bpm")
-                            mockReadout("Avg stroke", "3.0 ft")
+                            mockReadout("Last stroke", "3.1 ft").frame(maxWidth: .infinity)
+                            mockReadout("Blow rate", "72 bpm").frame(maxWidth: .infinity)
+                            mockReadout("Avg stroke", "3.0 ft").frame(maxWidth: .infinity)
                         }
                         VStack(spacing: 3) {
                             Text("TAP FOR BLOW")
@@ -333,9 +337,9 @@ private struct WalkthroughMockScreen: View {
                     .font(.system(size: 9))
                     .foregroundStyle(Theme.textDim)
                 HStack(spacing: 6) {
-                    mockReadout("Feet driven", "12")
-                    mockReadout("Total blows", "124")
-                    mockReadout("Final foot", "12.0")
+                    mockReadout("Feet driven", "12").frame(maxWidth: .infinity)
+                    mockReadout("Total blows", "124").frame(maxWidth: .infinity)
+                    mockReadout("Final foot", "12.0").frame(maxWidth: .infinity)
                 }
                 mockSectionTitle("Blow log by foot")
                 mockBlowTable()
@@ -390,27 +394,27 @@ private struct WalkthroughMockScreen: View {
         }
     }
 
-    @ViewBuilder private var calloutLayer: some View {
+    @ViewBuilder var calloutLayer: some View {
         switch visual {
         case .newPile:
             VStack {
-                callout(label: "Tap New Pile", arrow: "arrow.up", arrowPosition: .top)
+                callout(label: "Tap New Pile", arrow: "↑", arrowPosition: .top)
                     .padding(.top, 72)
                 Spacer()
             }
         case .criteria:
             VStack(alignment: .leading) {
                 Spacer().frame(height: 106)
-                callout(label: "Set criteria", arrow: "arrow.down.left")
+                callout(label: "Set criteria", arrow: "↙")
                     .padding(.leading, 116)
                 Spacer()
             }
         case .driving:
             VStack(spacing: 10) {
-                callout(label: "Tap every blow", arrow: "arrow.down")
+                callout(label: "Tap every blow", arrow: "↓")
                 Spacer()
                 HStack(spacing: 8) {
-                    Image(systemName: "arrow.up")
+                    Text("↑")
                     Text("Swipe for foot mark")
                 }
                 .font(.system(size: 13, weight: .bold))
@@ -429,19 +433,19 @@ private struct WalkthroughMockScreen: View {
         case .references:
             VStack(alignment: .trailing) {
                 Spacer()
-                callout(label: "Tap book", arrow: "arrow.down.right", arrowPosition: .trailing)
+                callout(label: "Tap book", arrow: "↘", arrowPosition: .trailing)
                     .offset(x: 54)
                     .padding(.bottom, 18)
             }
         }
     }
 
-    @ViewBuilder private var headerCalloutLayer: some View {
+    @ViewBuilder var headerCalloutLayer: some View {
         if visual == .details {
             VStack(alignment: .trailing) {
                 HStack {
                     Spacer()
-                    callout(label: "Tap Details", arrow: "arrow.up.right", arrowPosition: .top)
+                    callout(label: "Tap Details", arrow: "↗", arrowPosition: .top)
                         .padding(.trailing, 18)
                 }
                 .padding(.top, 34)
@@ -451,13 +455,13 @@ private struct WalkthroughMockScreen: View {
         }
     }
 
-    private enum CalloutArrowPosition {
+    enum CalloutArrowPosition {
         case top
         case bottom
         case trailing
     }
 
-    private func callout(
+    func callout(
         label: String,
         arrow: String,
         arrowPosition: CalloutArrowPosition = .bottom
@@ -484,7 +488,7 @@ private struct WalkthroughMockScreen: View {
         .shadow(color: .black.opacity(0.35), radius: 6, y: 3)
     }
 
-    private func calloutLabel(_ label: String) -> some View {
+    func calloutLabel(_ label: String) -> some View {
         Text(label)
             .font(.system(size: 13, weight: .heavy))
             .foregroundStyle(Theme.accentText)
@@ -494,20 +498,24 @@ private struct WalkthroughMockScreen: View {
             .clipShape(Capsule())
     }
 
-    private func calloutArrow(_ arrow: String) -> some View {
-        Image(systemName: arrow)
+    /// Takes a plain arrow glyph (not an SF Symbol name): several of the directional symbols
+    /// used here (`arrow.up`, `arrow.down`, `arrow.down.left`, `arrow.up.right`,
+    /// `arrow.down.right`) aren't in Skip's SF Symbol → Material icon table, so on Android
+    /// `Image(systemName:)` silently fell back to a warning-triangle icon for all of them.
+    func calloutArrow(_ arrow: String) -> some View {
+        Text(arrow)
             .font(.system(size: 22, weight: .heavy))
             .foregroundStyle(Theme.accent)
     }
 
-    private func mockSectionTitle(_ title: String) -> some View {
+    func mockSectionTitle(_ title: String) -> some View {
         Text(title.uppercased())
             .font(.system(size: 10, weight: .heavy))
             .foregroundStyle(Theme.accent)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func mockField(label: String, value: String) -> some View {
+    func mockField(label: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(label)
                 .font(.system(size: 7.5, weight: .bold))
@@ -524,7 +532,7 @@ private struct WalkthroughMockScreen: View {
         }
     }
 
-    private func mockButton(_ title: String, filled: Bool) -> some View {
+    func mockButton(_ title: String, filled: Bool) -> some View {
         Text(title)
             .font(.system(size: 12, weight: .bold))
             .foregroundStyle(filled ? Theme.accentText : Theme.text)
@@ -535,7 +543,7 @@ private struct WalkthroughMockScreen: View {
             .overlay(RoundedRectangle(cornerRadius: 9).stroke(filled ? Theme.accent : Theme.line))
     }
 
-    private func mockSegment(_ title: String, active: Bool) -> some View {
+    func mockSegment(_ title: String, active: Bool) -> some View {
         Text(title)
             .font(.system(size: 9, weight: .bold))
             .foregroundStyle(active ? Theme.accent : Theme.textDim)
@@ -546,7 +554,7 @@ private struct WalkthroughMockScreen: View {
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(active ? Theme.accent : Theme.line))
     }
 
-    private func mockReadout(_ label: String, _ value: String) -> some View {
+    func mockReadout(_ label: String, _ value: String) -> some View {
         VStack(spacing: 2) {
             Text(label.uppercased())
                 .font(.system(size: 8, weight: .bold))
@@ -561,7 +569,7 @@ private struct WalkthroughMockScreen: View {
         .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
-    private func miniReadoutLarge(label: String, value: String, accent: Bool) -> some View {
+    func miniReadoutLarge(label: String, value: String, accent: Bool) -> some View {
         VStack(alignment: accent ? .leading : .trailing, spacing: 0) {
             Text(label)
                 .font(.system(size: 7.5, weight: .bold))
@@ -572,7 +580,7 @@ private struct WalkthroughMockScreen: View {
         }
     }
 
-    private var depthGauge: some View {
+    var depthGauge: some View {
         VStack(spacing: 4) {
             ForEach(0..<8, id: \.self) { index in
                 HStack(spacing: 3) {
@@ -594,7 +602,7 @@ private struct WalkthroughMockScreen: View {
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.line))
     }
 
-    private func mockPileCard() -> some View {
+    func mockPileCard() -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -629,7 +637,7 @@ private struct WalkthroughMockScreen: View {
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line))
     }
 
-    private func mockBlowTable() -> some View {
+    func mockBlowTable() -> some View {
         VStack(spacing: 0) {
             HStack {
                 Text("FT")
@@ -661,7 +669,7 @@ private struct WalkthroughMockScreen: View {
         .overlay(RoundedRectangle(cornerRadius: 9).stroke(Theme.line))
     }
 
-    private var mockCsvPreview: some View {
+    var mockCsvPreview: some View {
         Text("foot,blows,avg stroke,tip elev\n10,11,3.0,42.5\n11,9,3.1,41.5")
             .font(.system(size: 7.5, design: .monospaced))
             .foregroundStyle(Theme.textDim)
@@ -673,7 +681,9 @@ private struct WalkthroughMockScreen: View {
     }
 }
 
+#if canImport(UIKit)
 #Preview {
     OnboardingWalkthroughView(onFinish: {})
         .preferredColorScheme(.dark)
 }
+#endif

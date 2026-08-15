@@ -1,3 +1,4 @@
+#if canImport(UIKit)
 import UIKit
 
 /* ---------------------------------------------------------------
@@ -157,25 +158,25 @@ enum GDOTPDFExporter {
         }
     }
 
-    private static func plannedTipElevation(_ fd: FormData) -> String {
+    static func plannedTipElevation(_ fd: FormData) -> String {
         if !fd.minSteelTipElevNA, !fd.minSteelTipElev.isEmpty { return fd.minSteelTipElev }
         if !fd.minConcreteTipElevNA, !fd.minConcreteTipElev.isEmpty { return fd.minConcreteTipElev }
         return ""
     }
 
-    private static func finalTipElevation(_ fd: FormData) -> String {
+    static func finalTipElevation(_ fd: FormData) -> String {
         if !fd.finalElevSteelTipNA, !fd.finalElevSteelTip.isEmpty { return fd.finalElevSteelTip }
         if !fd.finalElevConcreteTipNA, !fd.finalElevConcreteTip.isEmpty { return fd.finalElevConcreteTip }
         return ""
     }
 
-    private static func payLength(_ fd: FormData) -> String {
+    static func payLength(_ fd: FormData) -> String {
         if !fd.steelPayLengthNA, !fd.steelPayLength.isEmpty { return fd.steelPayLength }
         if !fd.concretePayLengthNA, !fd.concretePayLength.isEmpty { return fd.concretePayLength }
         return ""
     }
 
-    private static func drawBlowLogHeader(
+    static func drawBlowLogHeader(
         y: inout CGFloat,
         margin: CGFloat,
         rightX: CGFloat,
@@ -198,7 +199,7 @@ enum GDOTPDFExporter {
         y += 18
     }
 
-    private static func drawBlowLogRow(
+    static func drawBlowLogRow(
         _ foot: FootRecord,
         pile: Pile,
         y: inout CGFloat,
@@ -225,3 +226,4 @@ enum GDOTPDFExporter {
         y += 16
     }
 }
+#endif

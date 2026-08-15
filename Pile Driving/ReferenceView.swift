@@ -1,6 +1,6 @@
 import SwiftUI
 
-private struct ReferenceGuide {
+struct ReferenceGuide {
     let agency: DOTAgency
     let sourceTitle: String
     let sectionTitle: String
@@ -72,17 +72,17 @@ private struct ReferenceGuide {
 
 struct ReferenceView: View {
     let agency: DOTAgency
-    @ObservedObject var store: PileStore
+    var store: PileStore
     let onBack: () -> Void
     let onStartWalkthrough: () -> Void
 
-    @State private var newNote = ""
-    @State private var editingId: String?
-    @State private var editingText = ""
-    @State private var showSpec = false
+    @State var newNote = ""
+    @State var editingId: String?
+    @State var editingText = ""
+    @State var showSpec = false
 
-    private var guide: ReferenceGuide { ReferenceGuide(agency: agency) }
-    private var notes: [SpecNote] { store.specNotes(for: agency) }
+    var guide: ReferenceGuide { ReferenceGuide(agency: agency) }
+    var notes: [SpecNote] { store.specNotes(for: agency) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -92,7 +92,9 @@ struct ReferenceView: View {
                     .foregroundStyle(Theme.textDim)
             } right: {
                 Button(action: onStartWalkthrough) {
-                    Image(systemName: "questionmark.circle")
+                    // "questionmark.circle" isn't in Skip's SF Symbol -> Material icon
+                    // table and fell back to a warning-triangle icon on Android.
+                    Text("❓")
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(Theme.accent)
                         .frame(width: 44, height: 44)
@@ -105,7 +107,7 @@ struct ReferenceView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(guide.sourceTitle.uppercased())
                         .font(.system(size: 13, weight: .heavy))
-                        .kerning(0.5)
+                        .platformKerning(0.5)
                         .foregroundStyle(Theme.accent)
                     Text(guide.sectionTitle)
                         .font(.system(size: 20, weight: .heavy))
@@ -117,7 +119,7 @@ struct ReferenceView: View {
                         .foregroundStyle(Theme.warn)
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color(hex: 0x3A2A1F))
+                        .background(Color.hex(0x3A2A1F))
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.warn))
                         .padding(.top, 14)
@@ -148,7 +150,7 @@ struct ReferenceView: View {
                 .padding(.top, 18)
                 .padding(.bottom, 40)
             }
-            .scrollDismissesKeyboard(.interactively)
+            .platformScrollDismissesKeyboard()
         }
         .background(Theme.bg)
         .sheet(isPresented: $showSpec) {
@@ -159,7 +161,7 @@ struct ReferenceView: View {
 
     // MARK: - Criteria & tolerances notes
 
-    private var practicalRefusalSection: some View {
+    var practicalRefusalSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Practical Refusal")
                 .font(.system(size: 13, weight: .bold))
@@ -179,7 +181,7 @@ struct ReferenceView: View {
         .padding(.top, 14)
     }
 
-    private var notesSection: some View {
+    var notesSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Criteria & Tolerances")
                 .font(.system(size: 13, weight: .bold))
@@ -216,7 +218,7 @@ struct ReferenceView: View {
         }
     }
 
-    private func noteCard(_ note: SpecNote) -> some View {
+    func noteCard(_ note: SpecNote) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if editingId == note.id {
                 TextEditor(text: $editingText)
@@ -273,27 +275,27 @@ struct ReferenceView: View {
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line))
     }
 
-    private func addNote() {
+    func addNote() {
         let text = newNote.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         store.addSpecNote(text, for: agency)
         newNote = ""
     }
 
-    private func saveEdit() {
+    func saveEdit() {
         let text = editingText.trimmingCharacters(in: .whitespacesAndNewlines)
         defer { editingId = nil }
         guard !text.isEmpty, let id = editingId else { return }
         store.updateSpecNote(id: id, text: text, for: agency)
     }
 
-    private func deleteNote(_ id: String) {
+    func deleteNote(_ id: String) {
         store.deleteSpecNote(id: id, for: agency)
     }
 
     // MARK: - Section outline
 
-    private var outlineSection: some View {
+    var outlineSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Section outline")
                 .font(.system(size: 13, weight: .bold))

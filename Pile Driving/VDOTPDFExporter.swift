@@ -1,3 +1,4 @@
+#if canImport(UIKit)
 import UIKit
 
 /* ---------------------------------------------------------------
@@ -27,18 +28,18 @@ enum VDOTPDFExporter {
         }
     }
 
-    private struct Template {
+    struct Template {
         let document: CGPDFDocument
         let page: CGPDFPage
     }
 
-    private static func loadTemplate() -> Template? {
+    static func loadTemplate() -> Template? {
         guard let url = Bundle.main.url(forResource: "C-1", withExtension: "pdf") else { return nil }
         guard let document = CGPDFDocument(url as CFURL), let page = document.page(at: 1) else { return nil }
         return Template(document: document, page: page)
     }
 
-    private static func drawTemplate(_ page: CGPDFPage, in cg: CGContext, pageSize: CGSize) {
+    static func drawTemplate(_ page: CGPDFPage, in cg: CGContext, pageSize: CGSize) {
         cg.saveGState()
         cg.translateBy(x: 0, y: pageSize.height)
         cg.scaleBy(x: 1, y: -1)
@@ -46,7 +47,7 @@ enum VDOTPDFExporter {
         cg.restoreGState()
     }
 
-    private static func drawTemplateMissingNotice(pageSize: CGSize) {
+    static func drawTemplateMissingNotice(pageSize: CGSize) {
         let message = "VDOT Form C-1 template missing: C-1.pdf"
         (message as NSString).draw(
             at: CGPoint(x: 36, y: 36),
@@ -55,7 +56,7 @@ enum VDOTPDFExporter {
         UIBezierPath(rect: CGRect(x: 24, y: 24, width: pageSize.width - 48, height: pageSize.height - 48)).stroke()
     }
 
-    private static func drawValues(for pile: Pile, pageSize: CGSize) {
+    static func drawValues(for pile: Pile, pageSize: CGSize) {
         let fd = pile.formData
         let vd = fd.vdot
         let sx = pageSize.width / 612
@@ -166,7 +167,7 @@ enum VDOTPDFExporter {
         _ = centered
     }
 
-    private static func drawLog(
+    static func drawLog(
         valuesByDepth: [Int: FootRecord],
         pile: Pile,
         startDepth: Int,
@@ -184,3 +185,4 @@ enum VDOTPDFExporter {
         }
     }
 }
+#endif

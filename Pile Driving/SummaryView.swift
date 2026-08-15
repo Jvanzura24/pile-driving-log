@@ -1,5 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 struct SummaryView: View {
     @Binding var pile: Pile
@@ -8,12 +10,12 @@ struct SummaryView: View {
     let onBack: () -> Void
     let onReopen: () -> Void
 
-    @State private var copied = false
-    @State private var shareItem: ShareItem?
+    @State var copied = false
+    @State var shareItem: ShareItem?
 
-    private var csv: String { buildCsv(pile) }
-    private var totalBlows: Int { pile.feet.reduce(0) { $0 + $1.blows.count } }
-    private var totalDriveMs: Double {
+    var csv: String { buildCsv(pile) }
+    var totalBlows: Int { pile.feet.reduce(0) { $0 + $1.blows.count } }
+    var totalDriveMs: Double {
         pile.driveSessions.reduce(0.0) { $0 + (($1.end ?? nowMs()) - $1.start) }
     }
 
@@ -40,7 +42,7 @@ struct SummaryView: View {
                 }
                 .padding(.bottom, 40)
             }
-            .scrollDismissesKeyboard(.interactively)
+            .platformScrollDismissesKeyboard()
         }
         .background(Theme.bg)
         .sheet(item: $shareItem) { item in
@@ -56,7 +58,7 @@ struct SummaryView: View {
         }
     }
 
-    private var titleBlock: some View {
+    var titleBlock: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("\(pile.structure) · Bent \(pile.bridgeBent) · Pile \(pile.pileNumber)")
                 .font(.system(size: 20, weight: .heavy))
@@ -69,10 +71,17 @@ struct SummaryView: View {
                 .foregroundStyle(Theme.textFaint)
                 .padding(.top, 2)
 
+            // See the matching HStack in DrivingLogView.swift: the flexible-width frame
+            // has to sit on the direct child here, not inside ReadoutCard's own body, or
+            // Skip's HStack won't detect these as equal-width and Android will render only
+            // the first card at full width with the rest pushed off-screen.
             HStack(spacing: 10) {
                 ReadoutCard(label: "Feet driven", value: "\(pile.feet.count)")
+                    .frame(maxWidth: .infinity)
                 ReadoutCard(label: "Total blows", value: "\(totalBlows)")
+                    .frame(maxWidth: .infinity)
                 ReadoutCard(label: "Final foot", value: pile.feet.last.map { fmt1($0.footMark) } ?? "—")
+                    .frame(maxWidth: .infinity)
             }
             .padding(.top, 16)
         }
@@ -81,7 +90,7 @@ struct SummaryView: View {
         .padding(.bottom, 4)
     }
 
-    private var sessionsBlock: some View {
+    var sessionsBlock: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Driving sessions · total \(fmtDuration(totalDriveMs))")
                 .font(.system(size: 13, weight: .bold))
@@ -111,7 +120,7 @@ struct SummaryView: View {
         .padding(.top, 16)
     }
 
-    private var blowLogBlock: some View {
+    var blowLogBlock: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Blow log by foot")
                 .font(.system(size: 13, weight: .bold))
@@ -154,7 +163,7 @@ struct SummaryView: View {
         .padding(.bottom, 8)
     }
 
-    private func footRow(_ i: Int) -> some View {
+    func footRow(_ i: Int) -> some View {
         let f = pile.feet[i]
         let s = Calc.footStats(hammer: pile.hammer, foot: f)
         let elev = Calc.footElevation(pile: pile, footMark: f.footMark)
@@ -184,7 +193,7 @@ struct SummaryView: View {
         .overlay(alignment: .top) { Theme.line.frame(height: 1) }
     }
 
-    private func soilTypeBinding(_ i: Int) -> Binding<String> {
+    func soilTypeBinding(_ i: Int) -> Binding<String> {
         Binding(
             get: { i < pile.feet.count ? pile.feet[i].soilType : "" },
             set: {
@@ -195,7 +204,7 @@ struct SummaryView: View {
         )
     }
 
-    private var exportBlock: some View {
+    var exportBlock: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Export")
                 .font(.system(size: 13, weight: .bold))
@@ -205,14 +214,18 @@ struct SummaryView: View {
             exportLabel("CSV")
             HStack(spacing: 8) {
                 SmallActionButton(title: "Share / Save CSV…", accent: true) { shareCsv() }
+                    .frame(maxWidth: .infinity)
                 SmallActionButton(title: copied ? "Copied ✓" : "Copy CSV") { copyCsv() }
+                    .frame(maxWidth: .infinity)
             }
 
             exportLabel("\(pile.dotAgency.shortName) \(pile.dotAgency.formTitle)").padding(.top, 8)
             HStack(spacing: 8) {
                 SmallActionButton(title: "Share / Save PDF…", accent: true) { sharePdf() }
+                    .frame(maxWidth: .infinity)
                 if pile.dotAgency == .scdot || pile.dotAgency == .fdot {
                     SmallActionButton(title: "Share / Save Excel…", accent: true) { shareXlsx() }
+                        .frame(maxWidth: .infinity)
                 }
             }
             Text(exportHelpText)
@@ -223,14 +236,14 @@ struct SummaryView: View {
         .padding(.top, 18)
     }
 
-    private func exportLabel(_ text: String) -> some View {
+    func exportLabel(_ text: String) -> some View {
         Text(text.uppercased())
             .font(.system(size: 11, weight: .bold))
-            .kerning(0.5)
+            .platformKerning(0.5)
             .foregroundStyle(Theme.textFaint)
     }
 
-    private var exportHelpText: String {
+    var exportHelpText: String {
         switch pile.dotAgency {
         case .scdot:
             return "Both generate Form 700.15's fields and blow log — PDF for printing, Excel (.xlsx) with the form on one sheet and the blow log on another. Blank fields export empty; fill in 700.15 Details first for a complete form."
@@ -247,7 +260,7 @@ struct SummaryView: View {
         }
     }
 
-    private var csvPreview: some View {
+    var csvPreview: some View {
         ScrollView {
             Text(csv)
                 .font(.system(size: 11.5, design: .monospaced))
@@ -263,7 +276,7 @@ struct SummaryView: View {
         .padding(.top, 20)
     }
 
-    private var reopenButton: some View {
+    var reopenButton: some View {
         Button("Reopen pile to keep driving", action: onReopen)
             .buttonStyle(.plain)
             .font(.system(size: 14, weight: .semibold))
@@ -277,20 +290,28 @@ struct SummaryView: View {
 
     // MARK: - Export actions
 
-    private func shareCsv() {
+    func presentShare(url: URL, mimeType: String) {
+        #if os(Android)
+        AndroidShare.shareFile(url: url, mimeType: mimeType)
+        #else
+        shareItem = ShareItem(url: url)
+        #endif
+    }
+
+    func shareCsv() {
         guard let data = csv.data(using: .utf8),
               let url = writeTempExport(data: data, filename: "\(exportBaseName(pile)).csv")
         else { return }
-        shareItem = ShareItem(url: url)
+        presentShare(url: url, mimeType: "text/csv")
     }
 
-    private func copyCsv() {
-        UIPasteboard.general.string = csv
+    func copyCsv() {
+        PlatformSupport.copyToClipboard(csv)
         copied = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
     }
 
-    private func sharePdf() {
+    func sharePdf() {
         let data: Data
         switch pile.dotAgency {
         case .scdot:
@@ -309,10 +330,13 @@ struct SummaryView: View {
             data = VDOTPDFExporter.buildPileDrivingRecordPDF(pile)
         }
         guard let url = writeTempExport(data: data, filename: "\(exportBaseName(pile))-\(pile.dotAgency.shortName.lowercased()).pdf") else { return }
-        shareItem = ShareItem(url: url)
+        #if os(Android)
+        if AndroidPdfInterstitial.showBeforeSharing(url: url) { return }
+        #endif
+        presentShare(url: url, mimeType: "application/pdf")
     }
 
-    private func shareXlsx() {
+    func shareXlsx() {
         let data: Data
         switch pile.dotAgency {
         case .scdot:
@@ -324,6 +348,6 @@ struct SummaryView: View {
             return
         }
         guard let url = writeTempExport(data: data, filename: "\(exportBaseName(pile))-\(pile.dotAgency.shortName.lowercased()).xlsx") else { return }
-        shareItem = ShareItem(url: url)
+        presentShare(url: url, mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     }
 }

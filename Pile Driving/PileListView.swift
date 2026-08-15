@@ -1,18 +1,21 @@
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 struct PileListView: View {
-    @ObservedObject var store: PileStore
+    var store: PileStore
     var error: String
     var onOpen: (String) -> Void
     var onNew: () -> Void
 
-    @State private var confirmId: String?
-    @State private var showMailFallback = false
-    @State private var emailCopied = false
-    @Environment(\.openURL) private var openURL
+    @State var confirmId: String?
+    @State var showMailFallback = false
+    @State var emailCopied = false
+    @Environment(\.openURL) var openURL
 
-    private static let supportEmail = "pile.driver.log@gmail.com"
+    static let supportEmail = "pile.driver.log@gmail.com"
+    static let privacyPolicyURL = URL(string: "https://jvanzura24.github.io/pile-driving-log/privacy.html")!
 
     var body: some View {
         ScrollView {
@@ -20,7 +23,7 @@ struct PileListView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("FIELD LOG")
                         .font(.system(size: 12, weight: .bold))
-                        .kerning(1.5)
+                        .platformKerning(1.5)
                         .foregroundStyle(Theme.accent)
                     Text("Pile Driving")
                         .font(.system(size: 28, weight: .heavy))
@@ -36,7 +39,7 @@ struct PileListView: View {
                         .foregroundStyle(Theme.warn)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(12)
-                        .background(Color(hex: 0x3A1F1F))
+                        .background(Color.hex(0x3A1F1F))
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                         .padding(.horizontal, 20)
                         .padding(.vertical, 8)
@@ -97,8 +100,17 @@ struct PileListView: View {
                 .buttonStyle(.plain)
                 .frame(maxWidth: .infinity)
                 .padding(.top, 12)
+
+                Link("Privacy Policy", destination: Self.privacyPolicyURL)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.textDim)
+                    .padding(.top, 12)
             }
+#if os(Android)
+            .padding(.bottom, 88)
+#else
             .padding(.bottom, 24)
+#endif
         }
         .background(Theme.bg)
         .alert("No email app found", isPresented: $showMailFallback) {
@@ -111,23 +123,23 @@ struct PileListView: View {
 
     // MARK: - Support email
 
-    private func sendSupportEmail() {
+    func sendSupportEmail() {
         guard let url = supportEmailURL else { return }
         openURL(url) { accepted in
             if !accepted { showMailFallback = true }
         }
     }
 
-    private func copySupportEmail() {
-        UIPasteboard.general.string = Self.supportEmail
+    func copySupportEmail() {
+        PlatformSupport.copyToClipboard(Self.supportEmail)
         emailCopied = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { emailCopied = false }
     }
 
     /// Pre-addressed support email, opened in the user's default mail app.
-    private var supportEmailURL: URL? {
+    var supportEmailURL: URL? {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
-        let body = "\n\n—\nApp version: \(version)\niOS: \(UIDevice.current.systemVersion)"
+        let body = "\n\n—\nApp version: \(version)\n\(PlatformSupport.supportEmailPlatformLine)"
         var comps = URLComponents()
         comps.scheme = "mailto"
         comps.path = Self.supportEmail
@@ -138,7 +150,7 @@ struct PileListView: View {
         return comps.url
     }
 
-    private func pileCard(_ meta: PileMeta) -> some View {
+    func pileCard(_ meta: PileMeta) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
                 onOpen(meta.id)
@@ -189,10 +201,10 @@ struct PileListView: View {
                             confirmId = nil
                         }
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color(hex: 0xFF8080))
+                        .foregroundStyle(Color.hex(0xFF8080))
                         .padding(.vertical, 6)
                         .padding(.horizontal, 10)
-                        .background(Color(hex: 0x3A1F1F))
+                        .background(Color.hex(0x3A1F1F))
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                     }
                     .buttonStyle(.plain)

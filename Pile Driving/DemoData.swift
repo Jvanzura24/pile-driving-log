@@ -1,7 +1,9 @@
-#if DEBUG
+#if DEBUG && canImport(UIKit)
 import Foundation
 import SwiftUI
+#if canImport(PDFKit)
 import PDFKit
+#endif
 
 /* ---------------------------------------------------------------
    Screenshot demo data — DEBUG builds only.
@@ -130,7 +132,7 @@ extension PileStore {
         save(a)
     }
 
-    private func demoFinishedPile(
+    func demoFinishedPile(
         id: String, createdAt: Double, bent: String, pile pileNumber: String,
         base: Pile, feetCount: Int, startBlows: Int,
         start: Double, stop: Double, startClock: String, stopClock: String
@@ -160,7 +162,7 @@ extension PileStore {
     }
 
     /// One foot of blows at roughly the given rate, with natural variation.
-    private func demoFoot(mark: Double, blows: Int, bpm: Double, clock: inout Double, soil: String) -> FootRecord {
+    func demoFoot(mark: Double, blows: Int, bpm: Double, clock: inout Double, soil: String) -> FootRecord {
         var arr: [Blow] = []
         let interval = 60_000.0 / bpm
         for _ in 0..<blows {
@@ -172,7 +174,7 @@ extension PileStore {
                           startTime: arr.first?.t, endTime: arr.last?.t, soilType: soil)
     }
 
-    private func demoDateString() -> String {
+    func demoDateString() -> String {
         let f = DateFormatter()
         f.dateFormat = "MM/dd/yyyy"
         return f.string(from: Date())
@@ -185,6 +187,7 @@ extension PileStore {
    Reached via "-demoScreen pdf" (see ContentView.jumpToDemoScreen).
 ------------------------------------------------------------------*/
 
+#if canImport(PDFKit)
 struct DemoPDFScreen: View {
     let pile: Pile
     let onBack: () -> Void
@@ -225,4 +228,5 @@ private struct DemoPDFKitView: UIViewRepresentable {
 
     func updateUIView(_ uiView: PDFView, context: Context) {}
 }
+#endif
 #endif

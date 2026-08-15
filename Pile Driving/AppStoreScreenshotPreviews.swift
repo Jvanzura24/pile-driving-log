@@ -1,17 +1,17 @@
-#if DEBUG
+#if DEBUG && canImport(UIKit)
 import SwiftUI
 import PDFKit
 
 @MainActor
 private enum AppStoreDemoFactory {
     static let baseTime = 1_786_365_600_000.0
-    private static let hour = 3_600_000.0
-    private static let activeBlowCounts: [Int] = [
+    static let hour = 3_600_000.0
+    static let activeBlowCounts: [Int] = [
         9, 10, 11, 12, 12, 13, 14, 15,
         16, 17, 18, 20, 22, 24, 26, 28,
         31, 34, 37, 40, 43, 45, 47, 49
     ]
-    private static let activeSoils: [String] = [
+    static let activeSoils: [String] = [
         "Loose fine sand", "", "", "Sandy clay", "", "", "", "Stiff clay",
         "", "", "", "", "", "Stiff clay", "", "",
         "", "Marl", "", "", "", "Marl", "", ""
@@ -110,7 +110,7 @@ private enum AppStoreDemoFactory {
         return store
     }
 
-    private static func basePile(id: String, createdAt: Double, bent: String, pileNumber: String) -> Pile {
+    static func basePile(id: String, createdAt: Double, bent: String, pileNumber: String) -> Pile {
         var pile = Pile()
         pile.id = id
         pile.createdAt = createdAt
@@ -157,21 +157,21 @@ private enum AppStoreDemoFactory {
         return pile
     }
 
-    private static func criteriaRow(blows: String, stroke: String) -> CriteriaRow {
+    static func criteriaRow(blows: String, stroke: String) -> CriteriaRow {
         var row = CriteriaRow()
         row.blows = blows
         row.strokeFt = stroke
         return row
     }
 
-    private static func hammerRow(bpm: String, stroke: String) -> HammerTableRow {
+    static func hammerRow(bpm: String, stroke: String) -> HammerTableRow {
         var row = HammerTableRow()
         row.bpm = bpm
         row.strokeFt = stroke
         return row
     }
 
-    private static func foot(mark: Double, blows: Int, bpm: Double, clock: inout Double, soil: String) -> FootRecord {
+    static func foot(mark: Double, blows: Int, bpm: Double, clock: inout Double, soil: String) -> FootRecord {
         var blowList: [Blow] = []
         let interval = 60_000.0 / bpm
         for index in 0..<blows {
@@ -184,7 +184,7 @@ private enum AppStoreDemoFactory {
 }
 
 private struct ScreenshotListHost: View {
-    @StateObject private var store = AppStoreDemoFactory.listStore()
+    @State var store = AppStoreDemoFactory.listStore()
 
     var body: some View {
         PileListView(store: store, error: "", onOpen: { _ in }, onNew: {})
@@ -192,7 +192,7 @@ private struct ScreenshotListHost: View {
 }
 
 private struct ScreenshotDrivingHost: View {
-    @State private var pile = AppStoreDemoFactory.activePile
+    @State var pile = AppStoreDemoFactory.activePile
 
     var body: some View {
         DrivingLogView(pile: $pile, onPersist: { _ in }, onEditSetup: {}, onEditFormData: {}, onFinish: {}, onBack: {})
@@ -200,7 +200,7 @@ private struct ScreenshotDrivingHost: View {
 }
 
 private struct ScreenshotSummaryHost: View {
-    @State private var pile = AppStoreDemoFactory.finishedPile
+    @State var pile = AppStoreDemoFactory.finishedPile
 
     var body: some View {
         SummaryView(pile: $pile, onPersist: { _ in }, onEditFormData: {}, onBack: {}, onReopen: {})
@@ -277,7 +277,7 @@ private struct AppStoreScreenshot<Content: View>: View {
     var body: some View {
         ZStack {
             LinearGradient(
-                colors: [Color(hex: 0x101418), Color(hex: 0x18222A), Color(hex: 0x211A14)],
+                colors: [Color.hex(0x101418), Color.hex(0x18222A), Color.hex(0x211A14)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )

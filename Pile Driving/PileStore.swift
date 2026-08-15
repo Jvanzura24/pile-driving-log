@@ -1,25 +1,34 @@
-import Combine
 import Foundation
+import Observation
+#if os(Android)
+import SkipFuse
+#endif
 
 /// Persists piles, the pile index, and DOT reference notes as JSON
 /// files in the app's Documents directory. All data is local to this device.
 @MainActor
-final class PileStore: ObservableObject {
-    @Published private(set) var index: [PileMeta] = []
-    @Published private var specNotesByAgency: [DOTAgency: [SpecNote]] = [:]
+@Observable
+final class PileStore {
+    private(set) var index: [PileMeta] = []
+    var specNotesByAgency: [DOTAgency: [SpecNote]] = [:]
+    private(set) var lastPersistenceError: String?
 
-    private let fm = FileManager.default
+    let fm = FileManager.default
 
-    private var docsURL: URL {
+    var docsURL: URL {
         fm.urls(for: .documentDirectory, in: .userDomainMask)[0]
     }
-    private var pilesDir: URL { docsURL.appendingPathComponent("piles", isDirectory: true) }
-    private var indexURL: URL { docsURL.appendingPathComponent("pile-index.json") }
-    private var notesURL: URL { docsURL.appendingPathComponent("spec-notes.json") }
-    private var legacyNotesURL: URL { docsURL.appendingPathComponent("spec-711-notes.json") }
+    var pilesDir: URL { docsURL.appendingPathComponent("piles", isDirectory: true) }
+    var indexURL: URL { docsURL.appendingPathComponent("pile-index.json") }
+    var notesURL: URL { docsURL.appendingPathComponent("spec-notes.json") }
+    var legacyNotesURL: URL { docsURL.appendingPathComponent("spec-711-notes.json") }
 
     init() {
-        try? fm.createDirectory(at: pilesDir, withIntermediateDirectories: true)
+        do {
+            try fm.createDirectory(at: pilesDir, withIntermediateDirectories: true)
+        } catch {
+            reportPersistenceError("The local storage folder could not be created.", error: error)
+        }
         if let data = try? Data(contentsOf: indexURL),
            let decoded = try? JSONDecoder().decode([PileMeta].self, from: data) {
             index = decoded
@@ -33,12 +42,12 @@ final class PileStore: ObservableObject {
         } else {
             specNotesByAgency[.scdot] = SpecNote.seed(for: .scdot)
         }
-        #if DEBUG
+        #if DEBUG && canImport(UIKit)
         seedDemoDataIfRequested()
         #endif
     }
 
-    private func pileURL(_ id: String) -> URL {
+    func pileURL(_ id: String) -> URL {
         pilesDir.appendingPathComponent("\(id).json")
     }
 
@@ -51,29 +60,96 @@ final class PileStore: ObservableObject {
         return pile
     }
 
-    func save(_ pile: Pile) {
-        if let data = try? JSONEncoder().encode(pile) {
-            try? data.write(to: pileURL(pile.id), options: .atomic)
+    @discardableResult
+    func save(_ pile: Pile) -> Bool {
+        let url = pileURL(pile.id)
+        let originalData: Data?
+        do {
+            originalData = fm.fileExists(atPath: url.path) ? try Data(contentsOf: url) : nil
+        } catch {
+            reportPersistenceError("The previous local copy could not be read, so it was not overwritten.", error: error)
+            return false
         }
+        var updatedIndex = index
         let meta = PileMeta(pile)
-        if let i = index.firstIndex(where: { $0.id == pile.id }) {
-            index[i] = meta
+        if let i = updatedIndex.firstIndex(where: { $0.id == pile.id }) {
+            updatedIndex[i] = meta
         } else {
-            index.insert(meta, at: 0)
+            updatedIndex.insert(meta, at: 0)
         }
-        saveIndex()
+
+        do {
+            let pileData = try JSONEncoder().encode(pile)
+            let indexData = try JSONEncoder().encode(updatedIndex)
+            try pileData.write(to: url, options: .atomic)
+            try indexData.write(to: indexURL, options: .atomic)
+            index = updatedIndex
+            lastPersistenceError = nil
+            return true
+        } catch {
+            // Keep the pile file and its index in the same logical state. If the
+            // index write fails, restore the previous record (or remove a newly
+            // created record) before reporting the failed save.
+            do {
+                if let originalData {
+                    try originalData.write(to: url, options: .atomic)
+                } else if fm.fileExists(atPath: url.path) {
+                    try fm.removeItem(at: url)
+                }
+            } catch {
+                reportPersistenceError("This pile could not be saved, and its previous local copy could not be restored.", error: error)
+                return false
+            }
+            reportPersistenceError("This pile could not be saved. Your latest changes may not be on disk.", error: error)
+            return false
+        }
     }
 
-    func delete(id: String) {
-        try? fm.removeItem(at: pileURL(id))
-        index.removeAll { $0.id == id }
-        saveIndex()
+    @discardableResult
+    func delete(id: String) -> Bool {
+        let url = pileURL(id)
+        let originalData: Data?
+        do {
+            originalData = fm.fileExists(atPath: url.path) ? try Data(contentsOf: url) : nil
+        } catch {
+            reportPersistenceError("This pile could not be read, so it was not deleted.", error: error)
+            return false
+        }
+        var updatedIndex = index
+        updatedIndex.removeAll { $0.id == id }
+
+        do {
+            if fm.fileExists(atPath: url.path) {
+                try fm.removeItem(at: url)
+            }
+            let indexData = try JSONEncoder().encode(updatedIndex)
+            try indexData.write(to: indexURL, options: .atomic)
+            index = updatedIndex
+            lastPersistenceError = nil
+            return true
+        } catch {
+            // If deleting the index fails after removing the record, restore the
+            // record so the on-disk index never points at a missing pile.
+            if !fm.fileExists(atPath: url.path), let originalData {
+                do {
+                    try originalData.write(to: url, options: .atomic)
+                } catch {
+                    reportPersistenceError("This pile could not be deleted, and its local backup could not be restored.", error: error)
+                    return false
+                }
+            }
+            reportPersistenceError("This pile could not be deleted.", error: error)
+            return false
+        }
     }
 
-    private func saveIndex() {
-        if let data = try? JSONEncoder().encode(index) {
-            try? data.write(to: indexURL, options: .atomic)
-        }
+    func clearPersistenceError() {
+        lastPersistenceError = nil
+    }
+
+    private func reportPersistenceError(_ message: String, error: Error) {
+        lastPersistenceError = message
+        print("PileStore persistence error: \(error)")
     }
 
     func specNotes(for agency: DOTAgency) -> [SpecNote] {
@@ -102,7 +178,7 @@ final class PileStore: ObservableObject {
         saveSpecNotes()
     }
 
-    private func saveSpecNotes() {
+    func saveSpecNotes() {
         if let data = try? JSONEncoder().encode(specNotesByAgency) {
             try? data.write(to: notesURL, options: .atomic)
         }
